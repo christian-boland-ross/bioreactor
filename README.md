@@ -42,6 +42,7 @@ A full-stack project for monitoring and analysing a bioreactor. The React dashbo
 
 ```text
 .
+├── run.sh                    # Start the dashboard and WebSocket demo
 ├── frontend/                 # React and TypeScript dashboard
 │   ├── src/
 │   │   ├── components/       # Charts, controls, layout, and sensor cards
@@ -81,6 +82,7 @@ A full-stack project for monitoring and analysing a bioreactor. The React dashbo
 
 - Node.js (a recent LTS release is recommended)
 - npm
+- Bash
 - Python 3.10 or newer
 - A Mosquitto or other MQTT broker
 
@@ -93,47 +95,53 @@ git clone https://github.com/FarhaAzeem/bioreactor_data_analysis.git
 cd bioreactor_data_analysis
 ```
 
+Run the frontend and WebSocket backend together from the repository root:
+
+```bash
+./run.sh
+```
+
+On first run, the script creates `backend/.venv` and installs the Python dependencies if needed, and runs `npm ci` if the frontend dependencies are missing. It then starts both services. Open <http://localhost:5173>; stop them together with **Ctrl+C**.
+
 ### Frontend
 
-1. Install the frontend dependencies:
+To run only the frontend manually, install its dependencies:
 
-   ```bash
-   cd frontend
-   npm ci
-   ```
+```bash
+cd frontend
+npm ci
+```
 
-   Use `npm install` instead if you need to update the dependency lockfile.
+Use `npm install` instead if you need to update the dependency lockfile.
 
-2. Start the Vite development server:
+Then start the Vite development server:
 
-   ```bash
-   npm run dev
-   ```
+```bash
+npm run dev
+```
 
-3. Open the URL printed by Vite, normally <http://localhost:5173>.
+Open the URL printed by Vite, normally <http://localhost:5173>.
 
 The dashboard reads packets from `ws://localhost:8000/ws` by default. You can override this with the Vite environment variable `VITE_WEBSOCKET_URL`. Setpoint changes are processed locally with simulated accepted/rejected responses rather than sent to the backend.
 
 ### Backend
 
-1. Create a Python environment and install dependencies:
+To run only the backend manually, create a Python environment and install dependencies:
 
-   ```bash
-   cd backend
-   python3 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-2. Start the WebSocket server:
+Then start the WebSocket server:
 
-   ```bash
-   python main.py
-   ```
+```bash
+python main.py
+```
 
-   It listens at `ws://127.0.0.1:8000/ws` and sends one sample sensor packet per second using the agreed format. These are demonstration readings; this WebSocket-only server does not connect to MQTT.
-
-3. In a separate terminal, start the frontend as described above. The dashboard reconnects automatically if the WebSocket server is temporarily unavailable.
+The server listens at `ws://127.0.0.1:8000/ws` and sends one sample sensor packet per second using the agreed format. These are demonstration readings; this WebSocket-only server does not connect to MQTT. The dashboard reconnects automatically if the WebSocket server is temporarily unavailable.
 
 The MQTT receiver and analysis modules remain separate backend functionality. Their setup is not required to run the WebSocket demo.
 

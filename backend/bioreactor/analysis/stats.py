@@ -1,7 +1,7 @@
 # Calculates statistics on the sensor readings that have arrived.
 
 
-import mqtt_client
+from bioreactor.mqtt import client as mqtt_client
 
 
 def get_values(sensor_type):

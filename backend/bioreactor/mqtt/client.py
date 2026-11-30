@@ -1,17 +1,11 @@
 # Receives bioreactor sensor readings from the Mosquitto broker over MQTT.
 #
 # Every valid reading is:
-#   1. stored in a capped list in memory   (read by statistics.py)
+#   1. stored in a capped list in memory   (read by bioreactor.analysis.stats)
 #   2. passed to data_logger.py            (saved to a JSON file)
 #
-# Use from main.py:
-#     import mqtt_client
-#     mqtt_client.start()      # connects in the background and returns straight away
-#     ...
-#     mqtt_client.stop()
-#
-# Or run this file directly to just watch the incoming data:
-#     python mqtt_client.py
+# Run this module directly to watch incoming data:
+#     python -m bioreactor.mqtt.client
 
 import json
 import math
@@ -20,8 +14,7 @@ import time
 
 import paho.mqtt.client as mqtt
 
-import config
-import data_logger
+from bioreactor.mqtt import config, data_logger
 
 
 # ---------- In-memory storage ----------
@@ -218,7 +211,7 @@ def print_summary():
 
 
 # ---------- Run directly ----------
-# This section only runs for "python mqtt_client.py", not when another file
+# This section only runs for "python -m bioreactor.mqtt.client", not when another file
 # imports mqtt_client, so importing it never connects or blocks.
 keep_running = True
 

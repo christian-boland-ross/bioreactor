@@ -3,6 +3,7 @@
 .env
 __pycache__/
 *.pyc
+backend/data/sensor_log.json*
 
 # Frontend
 

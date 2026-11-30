@@ -4,7 +4,7 @@ Coursework for UCL's *ENGF0001: Engineering Challenges 26-27* course.
 
 A full-stack project for monitoring and analysing a bioreactor. The React dashboard displays temperature, pH, and stirring-speed data, while the Python backend receives MQTT readings, stores them locally, calculates basic statistics, and detects sensor anomalies.
 
-> **Project status:** the frontend dashboard and backend MQTT/data-processing modules are implemented in separate parts. Setpoint submissions are currently simulated in the frontend, and no backend entry point is implemented in `backend/main.py` yet.
+> **Project status:** the dashboard connects to a WebSocket demo server that streams synthetic sensor packets. MQTT ingestion and analysis are separate backend modules. Setpoint submissions are still simulated in the frontend.
 
 ## Table of Contents
 
@@ -50,14 +50,17 @@ A full-stack project for monitoring and analysing a bioreactor. The React dashbo
 │   │   ├── services/         # WebSocket/API/mock implementations
 │   │   └── types/            # Shared TypeScript types
 │   └── package.json
-└── backend/                  # Python MQTT and data-analysis modules
-    ├── main.py               # WebSocket demo server for the dashboard
-    ├── config.py             # MQTT and storage configuration
-    ├── mqtt_client.py        # MQTT receiving and in-memory storage
-    ├── data_logger.py        # Persistent JSON storage
-    ├── bioreactor_stats.py   # Basic statistics
-    ├── anomaly_detection.py  # Sensor anomaly analysis
-    ├── send_packets.py       # WebSocket packet sender example
+├── docs/
+│   └── MQTT_REFERENCE.md
+└── backend/                  # Python backend
+    ├── bioreactor/
+    │   ├── analysis/         # Statistics and anomaly detection
+    │   ├── mqtt/             # MQTT client, settings, and data logger
+    │   └── websocket/        # Dashboard server and packet format
+    ├── scripts/
+    │   └── legacy_send_packets.py
+    ├── tests/
+    │   └── test_websocket_packets.py
     └── requirements.txt
 ```
 
@@ -75,6 +78,7 @@ A full-stack project for monitoring and analysing a bioreactor. The React dashbo
 **Backend**
 
 - Python 3
+- websockets
 - Paho MQTT
 - python-dotenv
 
@@ -138,12 +142,12 @@ pip install -r requirements.txt
 Then start the WebSocket server:
 
 ```bash
-python main.py
+python -m bioreactor.websocket.server
 ```
 
 The server listens at `ws://127.0.0.1:8000/ws` and sends one sample sensor packet per second using the agreed format. These are demonstration readings; this WebSocket-only server does not connect to MQTT. The dashboard reconnects automatically if the WebSocket server is temporarily unavailable.
 
-The MQTT receiver and analysis modules remain separate backend functionality. Their setup is not required to run the WebSocket demo.
+Run the MQTT receiver or anomaly analysis from `backend/` with `python -m bioreactor.mqtt.client` or `python -m bioreactor.analysis.anomaly_detection`. These MQTT modules require `MQTT_BROKER` to be set in `backend/.env`. The legacy sender under `backend/scripts/` targets a separate WebSocket endpoint; it is not part of the dashboard connection.
 
 ## MQTT Data Format
 
@@ -216,6 +220,7 @@ Run these from the `backend/` directory:
 
 | Command | Description |
 | --- | --- |
-| `python main.py` | Serve demo sensor packets to the dashboard over WebSocket |
-| `python mqtt_client.py` | Receive and log MQTT sensor readings |
-| `python anomaly_detection.py` | Analyse saved readings and print detected anomalies |
+| `python -m bioreactor.websocket.server` | Serve demo sensor packets to the dashboard over WebSocket |
+| `python -m bioreactor.mqtt.client` | Receive and log MQTT sensor readings |
+| `python -m bioreactor.analysis.anomaly_detection` | Analyse saved readings and print detected anomalies |
+| `python -m unittest discover -s tests -v` | Run backend tests |

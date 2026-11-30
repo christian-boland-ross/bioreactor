@@ -68,7 +68,10 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 echo "Starting backend WebSocket server at ws://127.0.0.1:8000/ws"
-"$VENV_PYTHON" "$BACKEND_DIR/main.py" &
+(
+  cd "$BACKEND_DIR"
+  exec "$VENV_PYTHON" -m bioreactor.websocket.server
+) &
 backend_pid=$!
 
 echo "Starting frontend at http://localhost:5173"

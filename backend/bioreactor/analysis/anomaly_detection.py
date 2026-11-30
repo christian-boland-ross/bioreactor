@@ -12,14 +12,14 @@
 #     - drift         : the readings climb or fall steadily
 #     - unstable      : the readings become much noisier than usual
 #
-# Use from bioreactor_stats.py:
-#     import anomaly_detection
+# Use from bioreactor.analysis.stats:
+#     from bioreactor.analysis import anomaly_detection
 #     anomalies = anomaly_detection.check_memory()    # readings held in memory
 #     anomalies = anomaly_detection.check_history()   # readings saved in the JSON file
 #     anomaly_detection.print_report(anomalies)
 #
 # Or run this file directly:
-#     python anomaly_detection.py
+#     python -m bioreactor.analysis.anomaly_detection
 #
 # Uses the standard "statistics" module (needs Python 3.10 or newer).
 #
@@ -284,7 +284,7 @@ def analyse_sensor(sensor, readings):
 def check_memory():
     """Checks the readings currently held in memory by mqtt_client.py."""
 
-    import mqtt_client
+    from bioreactor.mqtt import client as mqtt_client
 
     anomalies = []
     for sensor in SENSORS:
@@ -296,7 +296,7 @@ def check_memory():
 def check_history():
     """Checks every reading saved in the JSON log file."""
 
-    import data_logger
+    from bioreactor.mqtt import data_logger
 
     data_logger.flush()  # make sure readings still waiting in the batch are included
     saved = data_logger.load_log_file()

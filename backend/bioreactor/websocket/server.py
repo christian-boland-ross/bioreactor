@@ -1,23 +1,14 @@
 import asyncio
 import json
-import math
-from datetime import datetime, timezone
 
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
+from bioreactor.websocket.packets import create_sensor_packet
+
 HOST = "127.0.0.1"
 PORT = 8000
 SEND_INTERVAL_SECONDS = 1
-
-
-def create_sensor_packet(sequence: int) -> dict[str, str | float | int]:
-    return {
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "temperature": round(37.0 + 0.3 * math.sin(sequence / 5), 2),
-        "ph": round(7.0 + 0.05 * math.sin(sequence / 8), 2),
-        "stirringSpeed": 150 + round(5 * math.sin(sequence / 6)),
-    }
 
 
 async def handle_connection(websocket: ServerConnection) -> None:

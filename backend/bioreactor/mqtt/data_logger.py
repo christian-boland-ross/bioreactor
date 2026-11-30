@@ -11,7 +11,7 @@ import json
 import os
 import threading
 
-import config
+from . import config
 
 
 # Readings that have arrived but are not yet written to the file

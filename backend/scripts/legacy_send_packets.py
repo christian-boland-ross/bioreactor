@@ -1,3 +1,5 @@
+"""Legacy sender for a separate WebSocket endpoint; not used by the dashboard."""
+
 import asyncio
 import json
 from websockets.asyncio.client import connect

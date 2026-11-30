@@ -2,72 +2,80 @@ import DashboardLayout from './components/layout/DashboardLayout'
 import MetricPanel from './components/layout/MetricPanel'
 import useSensorData from './hooks/useSensorData'
 import useSetpoints from './hooks/useSetpoints'
-import useConnectionStatus from './hooks/useConnectionStatus'
 
 function App() {
-  const { packets, latestPacket } = useSensorData()
+  const { packets, latestPacket, connection} = useSensorData()
   const {
     confirmedSetpoints,
     requests,
     submitSetpoint,
   } = useSetpoints()
-  const connection = useConnectionStatus(
-  latestPacket?.timestamp ?? null
-  )
+
+  if (!latestPacket) {
+    return (
+      <DashboardLayout connection={connection}>
+        <div className="text-white">
+          Waiting for sensor data...
+        </div>
+      </DashboardLayout>
+    )
+  }
   
   return (
     <DashboardLayout connection={connection}>
-      <h2 className="text-2xl font-semibold text-white">
-        Bioreactor Overview
-      </h2>
+      <div className="w-[80%] mx-auto">
+        <h2 className="text-2xl font-semibold text-white">
+          Bioreactor Overview
+        </h2>
 
-      <p className="mt-2 text-gray-400">
-        Monitor and control bioreactor operating parameters.
-      </p>
+        <p className="mt-2 text-gray-400">
+          Monitor and control bioreactor operating parameters.
+        </p>
 
-      <div className="mt-8 space-y-8">
-        <MetricPanel
-          title="Temperature"
-          value={latestPacket.temperature}
-          unit="°C"
-          status="normal"
-          confirmedSetpoint={confirmedSetpoints.temperature}
-          requestedSetpoint={requests.temperature?.request.value ?? null}
-          requestStatus={requests.temperature?.status ?? null}
-          data={packets}
-          metric="temperature"
-          colour="#38bdf8"
-          onSubmit={(value) => submitSetpoint('temperature', value)}
-        />
+        <div className="mt-8 space-y-8">
+          <MetricPanel
+            title="Temperature"
+            value={latestPacket.temperature}
+            unit="°C"
+            status="normal"
+            confirmedSetpoint={confirmedSetpoints.temperature}
+            requestedSetpoint={requests.temperature?.request.value ?? null}
+            requestStatus={requests.temperature?.status ?? null}
+            data={packets}
+            metric="temperature"
+            colour="#38bdf8"
+            onSubmit={(value) => submitSetpoint('temperature', value)}
+          />
 
-        <MetricPanel
-          title="pH"
-          value={latestPacket.ph}
-          unit="pH"
-          status="warning"
-          confirmedSetpoint={confirmedSetpoints.ph}
-          requestedSetpoint={requests.ph?.request.value ?? null}
-          requestStatus={requests.ph?.status ?? null}
-          data={packets}
-          metric="ph"
-          colour="#a78bfa"
-          onSubmit={(value) => submitSetpoint('ph', value)}
-        />
+          <MetricPanel
+            title="pH"
+            value={latestPacket.ph}
+            unit="pH"
+            status="warning"
+            confirmedSetpoint={confirmedSetpoints.ph}
+            requestedSetpoint={requests.ph?.request.value ?? null}
+            requestStatus={requests.ph?.status ?? null}
+            data={packets}
+            metric="ph"
+            colour="#a78bfa"
+            onSubmit={(value) => submitSetpoint('ph', value)}
+          />
 
-        <MetricPanel
-          title="Stirring Speed"
-          value={latestPacket.stirringSpeed}
-          unit="RPM"
-          status="normal"
-          confirmedSetpoint={confirmedSetpoints.stirringSpeed}
-          requestedSetpoint={requests.stirringSpeed?.request.value ?? null}
-          requestStatus={requests.stirringSpeed?.status ?? null}
-          data={packets}
-          metric="stirringSpeed"
-          colour="#34d399"
-          onSubmit={(value) => submitSetpoint('stirringSpeed', value)}
-        />
-      </div>
+          <MetricPanel
+            title="Stirring Speed"
+            value={latestPacket.stirringSpeed}
+            unit="RPM"
+            status="normal"
+            confirmedSetpoint={confirmedSetpoints.stirringSpeed}
+            requestedSetpoint={requests.stirringSpeed?.request.value ?? null}
+            requestStatus={requests.stirringSpeed?.status ?? null}
+            data={packets}
+            metric="stirringSpeed"
+            colour="#34d399"
+            onSubmit={(value) => submitSetpoint('stirringSpeed', value)}
+          />
+        </div>
+      </div>  
     </DashboardLayout>
   )
 }

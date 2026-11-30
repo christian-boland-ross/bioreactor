@@ -1,41 +1,87 @@
 import { useEffect, useState } from 'react'
 
 import type { SensorPacket } from '../types/bioreactor'
-import { sensorPackets } from '../services/mockData'
+import { getWebSocket } from '../services/websocketClient'
+
+type ConnectionStatus = 'connected' | 'disconnected' | 'connecting'
+
+function isSensorPacket(data: unknown): data is SensorPacket {
+  if (typeof data !== 'object' || data === null) return false
+
+  const packet = data as Record<string, unknown>
+
+  return (
+    typeof packet.timestamp === 'string' &&
+    typeof packet.temperature === 'number' &&
+    Number.isFinite(packet.temperature) &&
+    typeof packet.ph === 'number' &&
+    Number.isFinite(packet.ph) &&
+    typeof packet.stirringSpeed === 'number' &&
+    Number.isFinite(packet.stirringSpeed)
+  )
+}
 
 function useSensorData() {
-  const [packets, setPackets] = useState<SensorPacket[]>(sensorPackets)
-
-  const latestPacket = packets[packets.length - 1]
+  const [packets, setPackets] = useState<SensorPacket[]>([])
+  const [latestPacket, setLatestPacket] = useState<SensorPacket | null>(null)
+  const [connection, setConnection] =
+    useState<ConnectionStatus>('connecting')
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setPackets((previousPackets) => {
-        const latest = previousPackets[previousPackets.length - 1]
+    const socket = getWebSocket()
 
-        const newPacket: SensorPacket = {
-          timestamp: new Date().toISOString(),
-          temperature: Number(
-            (latest.temperature + (Math.random() - 0.5) * 0.2).toFixed(2)
-          ),
-          ph: Number(
-            (latest.ph + (Math.random() - 0.5) * 0.05).toFixed(2)
-          ),
-          stirringSpeed: Math.round(
-            latest.stirringSpeed + (Math.random() - 0.5) * 4
-          ),
+    function handleOpen() {
+      setConnection('connected')
+    }
+
+    function handleMessage(event: MessageEvent) {
+      try {
+        const data: unknown = JSON.parse(event.data)
+
+        if (!isSensorPacket(data)) {
+          console.error('Received invalid sensor packet:', data)
+          return
         }
 
-        return [...previousPackets, newPacket].slice(-50)
-      })
-    }, 2000)
+        setLatestPacket(data)
 
-    return () => clearInterval(interval)
+        setPackets((previous) =>
+          [...previous, data].slice(-50)
+        )
+      } catch (error) {
+        console.error('Failed to parse WebSocket message:', error)
+      }
+    }
+
+    function handleClose() {
+      setConnection('disconnected')
+    }
+
+    function handleError(error: Event) {
+      console.error('WebSocket error:', error)
+    }
+
+    socket.addEventListener('open', handleOpen)
+    socket.addEventListener('message', handleMessage)
+    socket.addEventListener('close', handleClose)
+    socket.addEventListener('error', handleError)
+
+    if (socket.readyState === WebSocket.OPEN) {
+      setConnection('connected')
+    }
+
+    return () => {
+      socket.removeEventListener('open', handleOpen)
+      socket.removeEventListener('message', handleMessage)
+      socket.removeEventListener('close', handleClose)
+      socket.removeEventListener('error', handleError)
+    }
   }, [])
 
   return {
     packets,
     latestPacket,
+    connection,
   }
 }
 

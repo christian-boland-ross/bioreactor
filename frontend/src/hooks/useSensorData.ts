@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import type { SensorPacket } from '../types/bioreactor'
-import { getWebSocket } from '../services/websocketClient'
+import { createWebSocket } from '../services/websocketClient'
 
 type ConnectionStatus = 'connected' | 'disconnected' | 'connecting'
 
@@ -28,53 +28,76 @@ function useSensorData() {
     useState<ConnectionStatus>('connecting')
 
   useEffect(() => {
-    const socket = getWebSocket()
+    let socket: WebSocket | null = null
+    let reconnectTimeout: number | undefined
+    let reconnectAttempt = 0
+    let disposed = false
 
-    function handleOpen() {
-      setConnection('connected')
-    }
+    function connect() {
+      if (disposed) return
 
-    function handleMessage(event: MessageEvent) {
-      try {
-        const data: unknown = JSON.parse(event.data)
+      setConnection('connecting')
+      const currentSocket = createWebSocket()
+      socket = currentSocket
 
-        if (!isSensorPacket(data)) {
-          console.error('Received invalid sensor packet:', data)
-          return
+      function handleOpen() {
+        reconnectAttempt = 0
+        setConnection('connected')
+      }
+
+      function handleMessage(event: MessageEvent) {
+        try {
+          const data: unknown = JSON.parse(event.data)
+
+          if (!isSensorPacket(data)) {
+            console.error('Received invalid sensor packet:', data)
+            return
+          }
+
+          setLatestPacket(data)
+
+          setPackets((previous) =>
+            [...previous, data].slice(-50)
+          )
+        } catch (error) {
+          console.error('Failed to parse WebSocket message:', error)
         }
+      }
 
-        setLatestPacket(data)
+      function handleClose() {
+        setConnection('disconnected')
+        if (disposed) return
 
-        setPackets((previous) =>
-          [...previous, data].slice(-50)
-        )
-      } catch (error) {
-        console.error('Failed to parse WebSocket message:', error)
+        const delay = Math.min(1000 * 2 ** reconnectAttempt, 10000)
+        reconnectAttempt += 1
+        reconnectTimeout = window.setTimeout(connect, delay)
+      }
+
+      function handleError(error: Event) {
+        console.error('WebSocket error:', error)
+      }
+
+      currentSocket.addEventListener('open', handleOpen)
+      currentSocket.addEventListener('message', handleMessage)
+      currentSocket.addEventListener('close', handleClose)
+      currentSocket.addEventListener('error', handleError)
+
+      if (currentSocket.readyState === WebSocket.OPEN) {
+        handleOpen()
       }
     }
 
-    function handleClose() {
-      setConnection('disconnected')
-    }
-
-    function handleError(error: Event) {
-      console.error('WebSocket error:', error)
-    }
-
-    socket.addEventListener('open', handleOpen)
-    socket.addEventListener('message', handleMessage)
-    socket.addEventListener('close', handleClose)
-    socket.addEventListener('error', handleError)
-
-    if (socket.readyState === WebSocket.OPEN) {
-      setConnection('connected')
-    }
+    const initialConnectTimeout = window.setTimeout(connect, 0)
 
     return () => {
-      socket.removeEventListener('open', handleOpen)
-      socket.removeEventListener('message', handleMessage)
-      socket.removeEventListener('close', handleClose)
-      socket.removeEventListener('error', handleError)
+      disposed = true
+      if (initialConnectTimeout !== undefined) {
+        window.clearTimeout(initialConnectTimeout)
+      }
+      if (reconnectTimeout !== undefined) {
+        window.clearTimeout(reconnectTimeout)
+      }
+      socket?.close()
     }
   }, [])
 

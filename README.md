@@ -50,6 +50,7 @@ A full-stack project for monitoring and analysing a bioreactor. The React dashbo
 │   │   └── types/            # Shared TypeScript types
 │   └── package.json
 └── backend/                  # Python MQTT and data-analysis modules
+    ├── main.py               # WebSocket demo server for the dashboard
     ├── config.py             # MQTT and storage configuration
     ├── mqtt_client.py        # MQTT receiving and in-memory storage
     ├── data_logger.py        # Persistent JSON storage
@@ -111,7 +112,7 @@ cd bioreactor_data_analysis
 
 3. Open the URL printed by Vite, normally <http://localhost:5173>.
 
-The dashboard currently reads live packets from `ws://localhost:8000/ws`. Setpoint changes are processed locally with simulated accepted/rejected responses rather than sent to a real backend.
+The dashboard reads packets from `ws://localhost:8000/ws` by default. You can override this with the Vite environment variable `VITE_WEBSOCKET_URL`. Setpoint changes are processed locally with simulated accepted/rejected responses rather than sent to the backend.
 
 ### Backend
 
@@ -124,38 +125,17 @@ The dashboard currently reads live packets from `ws://localhost:8000/ws`. Setpoi
    pip install -r requirements.txt
    ```
 
-2. Create `backend/.env` and configure the MQTT connection:
-
-   ```dotenv
-   MQTT_BROKER=your-broker-address
-   MQTT_PORT=1883
-   MQTT_USERNAME=
-   MQTT_PASSWORD=
-   MQTT_CLIENT_ID=
-   MQTT_TOPIC=bioreactor/sensors/#
-
-   MAX_RECORDS_PER_SENSOR=10000
-   LOG_FILE_PATH=data/sensor_log.json
-   LOG_FLUSH_EVERY=10
-   ```
-
-   `MQTT_BROKER` is required. MQTT credentials and the client ID are optional.
-
-3. Start the MQTT receiver:
+2. Start the WebSocket server:
 
    ```bash
-   python mqtt_client.py
+   python main.py
    ```
 
-   The receiver connects in the background, subscribes to the configured topic, keeps the latest readings in memory, and writes batched readings to `LOG_FILE_PATH`.
+   It listens at `ws://127.0.0.1:8000/ws` and sends one sample sensor packet per second using the agreed format. These are demonstration readings; this WebSocket-only server does not connect to MQTT.
 
-4. Run the analysis modules:
+3. In a separate terminal, start the frontend as described above. The dashboard reconnects automatically if the WebSocket server is temporarily unavailable.
 
-   ```bash
-   python anomaly_detection.py
-   ```
-
-   `anomaly_detection.py` flushes pending records and checks the saved JSON history. `bioreactor_stats.py` provides a Python module with basic statistics; it does not have a command-line entry point.
+The MQTT receiver and analysis modules remain separate backend functionality. Their setup is not required to run the WebSocket demo.
 
 ## MQTT Data Format
 
@@ -228,5 +208,6 @@ Run these from the `backend/` directory:
 
 | Command | Description |
 | --- | --- |
+| `python main.py` | Serve demo sensor packets to the dashboard over WebSocket |
 | `python mqtt_client.py` | Receive and log MQTT sensor readings |
 | `python anomaly_detection.py` | Analyse saved readings and print detected anomalies |

@@ -101,6 +101,13 @@ def overlaps(range_a, range_b):
     return range_a[0] <= range_b[1] and range_b[0] <= range_a[1]
 
 
+def reading_time(reading):
+    if "elapsed_ms" in reading:
+        return f"{reading['elapsed_ms']} ms"
+
+    return str(reading.get("timestamp", "unknown"))
+
+
 # ---------- Contextual anomalies (and level shifts) ----------
 def find_contextual(values, sensor):
     """Compares each reading with the recent normal readings before it.
@@ -214,8 +221,9 @@ def find_unstable(values, sensor):
 def analyse_sensor(sensor, readings):
     """Looks for every kind of anomaly in one sensor's readings.
 
-    readings is a list of {"timestamp": ..., "value": ...} dictionaries, oldest
-    first, as returned by mqtt_client.get_readings() or stored in the log file.
+    readings is a list of {"elapsed_ms": ..., "value": ...} dictionaries,
+    oldest first, as returned by the MQTT client or stored in the log file.
+    Older log records with a "timestamp" field are also supported.
     Returns a list of anomaly dictionaries (see add() below).
     """
 
@@ -232,8 +240,8 @@ def analyse_sensor(sensor, readings):
             "type": label,
             "start_index": start,
             "end_index": end,
-            "start_time": readings[start]["timestamp"],
-            "end_time": readings[end]["timestamp"],
+            "start_time": reading_time(readings[start]),
+            "end_time": reading_time(readings[end]),
             "detail": detail,
         })
 

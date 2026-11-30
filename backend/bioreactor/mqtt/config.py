@@ -16,7 +16,12 @@ MQTT_PASSWORD = os.getenv("MQTT_PASSWORD")
 # An empty client ID ("") lets the broker assign one automatically
 MQTT_CLIENT_ID = os.getenv("MQTT_CLIENT_ID", "")
 
-MQTT_TOPIC = os.getenv("MQTT_TOPIC", "bioreactor/sensors/#") 
+MQTT_SENSOR_TOPIC = os.getenv("MQTT_SENSOR_TOPIC", "bioreactor/sensors/data")
+MQTT_STATUS_TOPIC = os.getenv("MQTT_STATUS_TOPIC", "bioreactor/status")
+MQTT_MOCK_TOPIC = os.getenv(
+    "MQTT_MOCK_TOPIC",
+    "bioreactor/mock/esp32-to-broker/sensors/data",
+)
 
 
 MAX_RECORDS_PER_SENSOR = int(os.getenv("MAX_RECORDS_PER_SENSOR", 10000))
@@ -31,6 +36,6 @@ LOG_FILE_PATH = os.getenv("LOG_FILE_PATH", "data/sensor_log.json")
 LOG_FLUSH_EVERY = int(os.getenv("LOG_FLUSH_EVERY", 10))
 
 
-# ---------- Validation ----------
-if not MQTT_BROKER:
-    raise ValueError("MQTT_BROKER address is not configured in .env")
+def validate_mqtt_config():
+    if not MQTT_BROKER:
+        raise ValueError("MQTT_BROKER address is not configured in .env")

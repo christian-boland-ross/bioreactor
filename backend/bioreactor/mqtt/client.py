@@ -1,13 +1,11 @@
 # Receives bioreactor sensor readings from the Mosquitto broker over MQTT.
 #
-# Every valid reading is:
-#   1. stored in a capped list in memory   (read by bioreactor.analysis.stats)
-#   2. passed to data_logger.py            (saved to a JSON file)
+# Live and mock readings use the reference CSV payload. Each sensor value is
+# stored separately with the gateway elapsed time for statistics and analysis.
 #
 # Run this module directly to watch incoming data:
 #     python -m bioreactor.mqtt.client
 
-import json
 import math
 import signal
 import time
@@ -18,11 +16,24 @@ from bioreactor.mqtt import config, data_logger
 
 
 # ---------- In-memory storage ----------
-# The sensor names we accept. The "type" field in each message must be one of these.
-SENSOR_TYPES = ["temp", "ph", "rpm", "elapsed_time"]
+# Sensor fields included in live and mock CSV payloads.
+SENSOR_TYPES = ["temp", "ph", "rpm"]
+SENSOR_RANGES = {
+    "temp": (18.0, 30.0),
+    "ph": (3.0, 7.5),
+    "rpm": (500, 1500),
+}
+MAX_ELAPSED_MS = (1 << 32) - 1
+STATUS_VALUES = {"online", "offline"}
+MQTT_SUBSCRIPTIONS = [
+    (config.MQTT_SENSOR_TOPIC, 0),
+    (config.MQTT_STATUS_TOPIC, 1),
+    (config.MQTT_MOCK_TOPIC, 1),
+]
+gateway_status: str | None = None
 
 # One list of readings per sensor, e.g. sensor_data["ph"] is a list of
-# {"timestamp": ..., "value": ...} dictionaries, oldest first.
+# {"elapsed_ms": ..., "value": ...} dictionaries, oldest first.
 sensor_data = {}
 for sensor_name in SENSOR_TYPES:
     sensor_data[sensor_name] = []
@@ -53,61 +64,57 @@ def get_readings(sensor_type):
 
 
 # ---------- Reading incoming messages ----------
-def parse_json(payload_bytes):
-    """Converts the raw message into Python data, or None if it is not valid JSON."""
+def parse_sensor_payload(payload_bytes: bytes) -> tuple[dict[str, float | int], int]:
+    """Parse temp,ph,rpm,elapsed_ms from the reference CSV payload."""
 
-    text = payload_bytes.decode("utf-8", errors="replace")
-
-    # A try/except is needed here: there is no way to check in advance
-    # whether text is valid JSON, other than trying to read it.
     try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        return None
+        text = payload_bytes.decode("utf-8").strip()
+    except UnicodeDecodeError as error:
+        raise ValueError("payload is not valid UTF-8") from error
+
+    fields = [field.strip() for field in text.split(",")]
+    if len(fields) != 4:
+        raise ValueError("expected exactly four CSV fields: temp,ph,rpm,elapsed_ms")
+
+    try:
+        temperature = float(fields[0])
+        ph = float(fields[1])
+        rpm = int(fields[2])
+        elapsed_ms = int(fields[3])
+    except ValueError as error:
+        raise ValueError(
+            "expected decimal temp and ph values followed by integer rpm and elapsed_ms"
+        ) from error
+
+    if not math.isfinite(temperature) or not math.isfinite(ph):
+        raise ValueError("temp and ph must be finite numbers")
+    if not 0 <= elapsed_ms <= MAX_ELAPSED_MS:
+        raise ValueError(f"elapsed_ms must be between 0 and {MAX_ELAPSED_MS}")
+
+    return {"temp": temperature, "ph": ph, "rpm": rpm}, elapsed_ms
 
 
-def extract_reading(data):
-    """Checks the message is what we expect.
+def parse_status_payload(payload_bytes: bytes) -> str:
+    try:
+        status = payload_bytes.decode("utf-8").strip()
+    except UnicodeDecodeError as error:
+        raise ValueError("status payload is not valid UTF-8") from error
 
-    Returns (sensor_type, record) if it is valid.
-    Prints the problem and returns (None, None) if it is not.
-    """
+    if status not in STATUS_VALUES:
+        raise ValueError("status payload must be 'online' or 'offline'")
 
-    if not isinstance(data, dict):
-        print("Message processing error: message is not a JSON object")
-        return None, None
+    return status
 
-    for field in ["type", "value", "timestamp"]:
-        if field not in data:
-            print(f"Message processing error: missing field '{field}'")
-            return None, None
 
-    sensor_type = data["type"]
-    value = data["value"]
-
-    if not isinstance(sensor_type, str):
-        print("Message processing error: 'type' must be text")
-        return None, None
-
-    # Must be a real number (True/False count as numbers in Python, so exclude them)
-    is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
-
-    if not is_number or not math.isfinite(value):
-        print(f"Message processing error: 'value' is not a usable number: {value}")
-        return None, None
-
-    sensor_type = sensor_type.lower()
-
-    if sensor_type not in sensor_data:
-        print(f"Unknown data type: {sensor_type}")
-        return None, None
-
-    record = {
-        "timestamp": data["timestamp"],
-        "value": float(value),
-    }
-
-    return sensor_type, record
+def validate_sensor_ranges(values: dict[str, float | int]) -> list[str]:
+    warnings = []
+    for sensor, (minimum, maximum) in SENSOR_RANGES.items():
+        value = values[sensor]
+        if not minimum <= value <= maximum:
+            warnings.append(
+                f"{sensor}={value:g} is outside the expected range {minimum:g}-{maximum:g}"
+            )
+    return warnings
 
 
 # ---------- MQTT callbacks ----------
@@ -122,8 +129,9 @@ def on_connect(client, userdata, flags, reason_code, properties):
 
     # Subscribing here (not once at startup) means the subscription is
     # restored automatically whenever the connection is re-established.
-    client.subscribe(config.MQTT_TOPIC, qos=1)
-    print(f"Subscribed to: {config.MQTT_TOPIC}")
+    client.subscribe(MQTT_SUBSCRIPTIONS)
+    for topic, qos in MQTT_SUBSCRIPTIONS:
+        print(f"Subscribed to {topic} (QoS {qos})")
 
 
 def on_disconnect(client, userdata, disconnect_flags, reason_code, properties):
@@ -135,25 +143,42 @@ def on_disconnect(client, userdata, disconnect_flags, reason_code, properties):
 def on_message(client, userdata, msg):
     """Runs every time a message arrives on a subscribed topic."""
 
-    # Step 1: read and check the message
-    data = parse_json(msg.payload)
+    global gateway_status
 
-    if data is None:
-        print("Message processing error: message is not valid JSON")
+    if msg.topic == config.MQTT_STATUS_TOPIC:
+        try:
+            status = parse_status_payload(msg.payload)
+        except ValueError as error:
+            print(f"Message processing error on {msg.topic}: {error}")
+            return
+
+        gateway_status = status
+        retained = " (retained)" if msg.retain else ""
+        print(f"Gateway status: {status}{retained}")
         return
 
-    sensor_type, record = extract_reading(data)
-
-    if sensor_type is None:
+    if msg.topic not in (config.MQTT_SENSOR_TOPIC, config.MQTT_MOCK_TOPIC):
+        print(f"Message processing error: unexpected topic {msg.topic}")
         return
 
-    # Step 2: keep it in memory for statistics.py
-    store_reading(sensor_type, record)
+    try:
+        values, elapsed_ms = parse_sensor_payload(msg.payload)
+    except ValueError as error:
+        print(f"Message processing error on {msg.topic}: {error}")
+        return
 
-    # Step 3: hand it to the data logger to save permanently
-    data_logger.log_reading(sensor_type, record)
+    for warning in validate_sensor_ranges(values):
+        print(f"Sensor validation warning: {warning}; reading retained")
 
-    print(f"[{record['timestamp']}] {sensor_type.upper()}: {record['value']}") # testing
+    for sensor_type, value in values.items():
+        record = {"elapsed_ms": elapsed_ms, "value": value}
+        store_reading(sensor_type, record)
+        data_logger.log_reading(sensor_type, record)
+
+    print(
+        f"[{msg.topic}] elapsed_ms={elapsed_ms}, "
+        f"temp={values['temp']}, ph={values['ph']}, rpm={values['rpm']}"
+    )
 
 
 # ---------- Client setup ----------
@@ -185,6 +210,8 @@ client = create_client()
 # ---------- Start / stop ----------
 def start():
     """Connects to the broker and receives messages in a background thread."""
+
+    config.validate_mqtt_config()
 
     # connect_async() does not fail if the broker is down right now.
     # The background thread keeps retrying until it succeeds.

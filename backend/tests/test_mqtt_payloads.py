@@ -1,0 +1,92 @@
+import unittest
+from types import SimpleNamespace
+from unittest.mock import call, patch
+
+from bioreactor.mqtt import client, config
+
+
+class MqttPayloadTests(unittest.TestCase):
+    def test_parses_reference_sensor_csv(self):
+        values, elapsed_ms = client.parse_sensor_payload(
+            b"25.40,6.80,1200,1000"
+        )
+
+        self.assertEqual(values, {"temp": 25.4, "ph": 6.8, "rpm": 1200})
+        self.assertIsInstance(values["rpm"], int)
+        self.assertEqual(elapsed_ms, 1000)
+
+    def test_rejects_malformed_or_impossible_sensor_csv(self):
+        payloads = (
+            b"25.40,6.80,1200",
+            b"25.40,6.80,1200.0,1000",
+            b"nan,6.80,1200,1000",
+            b"25.40,6.80,1200,-1",
+            b"25.40,6.80,1200,4294967296",
+        )
+
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                with self.assertRaises(ValueError):
+                    client.parse_sensor_payload(payload)
+
+    def test_out_of_range_values_are_reported_but_kept(self):
+        values, _ = client.parse_sensor_payload(b"31,8,1600,1000")
+
+        self.assertEqual(len(client.validate_sensor_ranges(values)), 3)
+        self.assertEqual(values, {"temp": 31.0, "ph": 8.0, "rpm": 1600})
+
+    def test_sensor_message_stores_all_values_with_elapsed_time(self):
+        message = SimpleNamespace(
+            topic=config.MQTT_SENSOR_TOPIC,
+            payload=b"25.40,6.80,1200,1000",
+            retain=False,
+        )
+        expected_records = [
+            ("temp", {"elapsed_ms": 1000, "value": 25.4}),
+            ("ph", {"elapsed_ms": 1000, "value": 6.8}),
+            ("rpm", {"elapsed_ms": 1000, "value": 1200}),
+        ]
+
+        with (
+            patch.dict(client.sensor_data, {sensor: [] for sensor in client.SENSOR_TYPES}, clear=True),
+            patch.object(client.data_logger, "log_reading") as log_reading,
+            patch("builtins.print"),
+        ):
+            client.on_message(None, None, message)
+
+            self.assertEqual(log_reading.call_args_list, [call(*record) for record in expected_records])
+            self.assertEqual(client.get_readings("rpm"), [{"elapsed_ms": 1000, "value": 1200}])
+
+    def test_status_message_is_processed_and_retention_is_preserved_in_feedback(self):
+        message = SimpleNamespace(
+            topic=config.MQTT_STATUS_TOPIC,
+            payload=b"offline",
+            retain=True,
+        )
+
+        with patch.object(client, "gateway_status", None), patch("builtins.print") as print_message:
+            client.on_message(None, None, message)
+
+            self.assertEqual(client.gateway_status, "offline")
+            print_message.assert_called_once_with("Gateway status: offline (retained)")
+
+    def test_parses_only_documented_gateway_statuses(self):
+        self.assertEqual(client.parse_status_payload(b"online"), "online")
+        self.assertEqual(client.parse_status_payload(b"offline"), "offline")
+
+        with self.assertRaises(ValueError):
+            client.parse_status_payload(b"connected")
+
+    def test_subscribes_to_reference_topics_at_expected_qos(self):
+        self.assertEqual(
+            client.MQTT_SUBSCRIPTIONS,
+            [
+                (config.MQTT_SENSOR_TOPIC, 0),
+                (config.MQTT_STATUS_TOPIC, 1),
+                (config.MQTT_MOCK_TOPIC, 1),
+            ],
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

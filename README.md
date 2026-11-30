@@ -52,6 +52,9 @@ A full-stack project for monitoring and analysing a bioreactor. The React dashbo
 │   └── package.json
 ├── docs/
 │   └── MQTT_REFERENCE.md
+├── scripts/
+│   └── mqtt/
+│       └── mock.sh
 └── backend/                  # Python backend
     ├── bioreactor/
     │   ├── analysis/         # Statistics and anomaly detection
@@ -151,26 +154,51 @@ Run the MQTT receiver or anomaly analysis from `backend/` with `python -m biorea
 
 ## MQTT Data Format
 
-Incoming MQTT messages must be JSON objects containing a supported sensor type, numeric value, and timestamp:
+The receiver follows [the MQTT reference](./docs/MQTT_REFERENCE.md). Live and mock sensor messages are plain-text CSV with exactly four fields:
 
-```json
-{
-  "type": "temp",
-  "value": 37.2,
-  "timestamp": "2026-11-23T14:30:00Z"
-}
+```text
+temp,ph,rpm,elapsed_ms
+25.40,6.80,1200,1000
 ```
 
-Supported sensor types are:
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `temp` | Decimal | Temperature in degrees Celsius |
+| `ph` | Decimal | pH |
+| `rpm` | Integer | Motor speed in revolutions per minute |
+| `elapsed_ms` | Integer | Gateway elapsed time in milliseconds, not wall-clock time |
 
-| MQTT type | Meaning |
-| --- | --- |
-| `temp` | Temperature |
-| `ph` | pH |
-| `rpm` | Stirring speed |
-| `elapsed_time` | Elapsed process time |
+The receiver uses these topics:
 
-The sensor names accepted for statistics and anomaly detection are `temp`, `ph`, and `rpm`.
+| Purpose | Topic | QoS | Retained |
+| --- | --- | --- | --- |
+| Live sensor data | `bioreactor/sensors/data` | 0 | No |
+| Gateway status | `bioreactor/status` | 1 subscription; publisher-defined | Yes |
+| Mock sensor data | `bioreactor/mock/esp32-to-broker/sensors/data` | 1 | No |
+
+Status payloads are plain-text `online` or `offline`. Sensor values outside the documented ranges are retained and logged with a validation warning rather than discarded.
+
+Set `MQTT_BROKER` in `backend/.env` to the broker address. For example:
+
+```dotenv
+MQTT_BROKER=your-broker-address
+MQTT_PORT=1883
+MQTT_USERNAME=your-username
+MQTT_PASSWORD=your-password
+MQTT_CLIENT_ID=unique-client-id
+```
+
+The topic settings (`MQTT_SENSOR_TOPIC`, `MQTT_STATUS_TOPIC`, `MQTT_MOCK_TOPIC`) default to the reference topics above and can be overridden in the same file.
+
+To publish mock readings (requires `mosquitto_pub`), run from the project root:
+
+```bash
+export MQTT_USERNAME=your-username
+export MQTT_PASSWORD=your-password
+./scripts/mqtt/mock.sh
+```
+
+The script defaults to the broker host in the reference; set `MQTT_BROKER` or `MQTT_PORT` in the environment to override it.
 
 ## Frontend Packet Format
 

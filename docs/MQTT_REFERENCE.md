@@ -78,6 +78,8 @@ Subscribe to `bioreactor/mock/esp32-to-broker/sensors/data`. The payload uses th
 
 Run `./scripts/mqtt/mock.sh` from the project directory to generate mock readings about every 500 ms. The mock timer starts at 0 and increments by 500 per cycle; it is simulated, not measured elapsed time.
 
+The script uses the reference broker host by default. Set `MQTT_BROKER`, `MQTT_PORT`, `MQTT_USERNAME`, or `MQTT_PASSWORD` in the environment to override connection settings.
+
 ```sh
 mosquitto_sub -h 10.95.86.109 -p 1883 -u bioreactor -P bioreactor123 -v \
   -t 'bioreactor/mock/esp32-to-broker/sensors/data'

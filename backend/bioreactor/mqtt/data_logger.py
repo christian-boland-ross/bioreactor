@@ -1,9 +1,10 @@
 # Saves sensor readings permanently to a JSON file.
 
-# The log file looks like this:
+# The log file contains one list per sensor:
 # {
-#     "temperature": [{"timestamp": "...", "value": 37.2}, ...],
-#     "ph":          [{"timestamp": "...", "value": 7.01}, ...],
+#     "temp": [{"elapsed_ms": 1000, "value": 25.4}, ...],
+#     "ph":   [{"elapsed_ms": 1000, "value": 6.8}, ...],
+#     "rpm":  [{"elapsed_ms": 1000, "value": 1200}, ...],
 #     ...
 # }
 

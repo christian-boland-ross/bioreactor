@@ -37,7 +37,7 @@ publish_readings() {
   local elapsed_ms=0
 
   while true; do
-    printf '25.40,6.80,1200,%s\n' "$elapsed_ms"
+    printf '{"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":%s}\n' "$elapsed_ms"
     sleep 0.5
     elapsed_ms=$((elapsed_ms + 500))
     if (( elapsed_ms > 4294967295 )); then
@@ -46,5 +46,5 @@ publish_readings() {
   done
 }
 
-echo "Publishing QoS 1 CSV mock readings to $MQTT_MOCK_TOPIC"
+echo "Publishing QoS 1 JSON mock readings to $MQTT_MOCK_TOPIC"
 publish_readings | mosquitto_pub "${mosquitto_args[@]}"

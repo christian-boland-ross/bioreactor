@@ -6,22 +6,23 @@ from bioreactor.mqtt import client, config
 
 
 class MqttPayloadTests(unittest.TestCase):
-    def test_parses_reference_sensor_csv(self):
+    def test_parses_reference_sensor_json(self):
         values, elapsed_ms = client.parse_sensor_payload(
-            b"25.40,6.80,1200,1000"
+            b'{"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":1000}'
         )
 
         self.assertEqual(values, {"temp": 25.4, "ph": 6.8, "rpm": 1200})
         self.assertIsInstance(values["rpm"], int)
         self.assertEqual(elapsed_ms, 1000)
 
-    def test_rejects_malformed_or_impossible_sensor_csv(self):
+    def test_rejects_malformed_or_impossible_sensor_json(self):
         payloads = (
-            b"25.40,6.80,1200",
-            b"25.40,6.80,1200.0,1000",
-            b"nan,6.80,1200,1000",
-            b"25.40,6.80,1200,-1",
-            b"25.40,6.80,1200,4294967296",
+            b'{"temp":25.40,"ph":6.80,"rpm":1200}',
+            b'{"temp":25.40,"ph":6.80,"rpm":1200.0,"elapsed_ms":1000}',
+            b'{"temp":"nan","ph":6.80,"rpm":1200,"elapsed_ms":1000}',
+            b'{"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":-1}',
+            b'{"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":4294967296}',
+            b'{"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":1000,"extra":true}',
         )
 
         for payload in payloads:
@@ -30,7 +31,9 @@ class MqttPayloadTests(unittest.TestCase):
                     client.parse_sensor_payload(payload)
 
     def test_out_of_range_values_are_reported_but_kept(self):
-        values, _ = client.parse_sensor_payload(b"31,8,1600,1000")
+        values, _ = client.parse_sensor_payload(
+            b'{"temp":31,"ph":8,"rpm":1600,"elapsed_ms":1000}'
+        )
 
         self.assertEqual(len(client.validate_sensor_ranges(values)), 3)
         self.assertEqual(values, {"temp": 31.0, "ph": 8.0, "rpm": 1600})
@@ -38,7 +41,7 @@ class MqttPayloadTests(unittest.TestCase):
     def test_sensor_message_stores_all_values_with_elapsed_time(self):
         message = SimpleNamespace(
             topic=config.MQTT_SENSOR_TOPIC,
-            payload=b"25.40,6.80,1200,1000",
+            payload=b'{"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":1000}',
             retain=False,
         )
         expected_records = [

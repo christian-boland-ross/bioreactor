@@ -1,11 +1,12 @@
 # Receives bioreactor sensor readings from the Mosquitto broker over MQTT.
 #
-# Live and mock readings use the reference CSV payload. Each sensor value is
+# Live and mock readings use the reference JSON payload. Each sensor value is
 # stored separately with the gateway elapsed time for statistics and analysis.
 #
 # Run this module directly to watch incoming data:
 #     python -m bioreactor.mqtt.client
 
+import json
 import math
 import signal
 import time
@@ -16,7 +17,7 @@ from bioreactor.mqtt import config, data_logger
 
 
 # ---------- In-memory storage ----------
-# Sensor fields included in live and mock CSV payloads.
+# Sensor fields included in live and mock JSON payloads.
 SENSOR_TYPES = ["temp", "ph", "rpm"]
 SENSOR_RANGES = {
     "temp": (18.0, 30.0),
@@ -65,26 +66,46 @@ def get_readings(sensor_type):
 
 # ---------- Reading incoming messages ----------
 def parse_sensor_payload(payload_bytes: bytes) -> tuple[dict[str, float | int], int]:
-    """Parse temp,ph,rpm,elapsed_ms from the reference CSV payload."""
+    """Parse the reference JSON payload."""
 
     try:
         text = payload_bytes.decode("utf-8").strip()
     except UnicodeDecodeError as error:
         raise ValueError("payload is not valid UTF-8") from error
 
-    fields = [field.strip() for field in text.split(",")]
-    if len(fields) != 4:
-        raise ValueError("expected exactly four CSV fields: temp,ph,rpm,elapsed_ms")
-
     try:
-        temperature = float(fields[0])
-        ph = float(fields[1])
-        rpm = int(fields[2])
-        elapsed_ms = int(fields[3])
-    except ValueError as error:
+        payload = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise ValueError("payload must be valid JSON") from error
+
+    if not isinstance(payload, dict):
+        raise ValueError("payload must be a JSON object")
+
+    expected_fields = {"temp", "ph", "rpm", "elapsed_ms"}
+    if set(payload) != expected_fields:
         raise ValueError(
-            "expected decimal temp and ph values followed by integer rpm and elapsed_ms"
-        ) from error
+            "payload must contain exactly: temp, ph, rpm, elapsed_ms"
+        )
+
+    temperature = payload["temp"]
+    ph = payload["ph"]
+    rpm = payload["rpm"]
+    elapsed_ms = payload["elapsed_ms"]
+
+    if (
+        isinstance(temperature, bool)
+        or not isinstance(temperature, (int, float))
+        or isinstance(ph, bool)
+        or not isinstance(ph, (int, float))
+    ):
+        raise ValueError("temp and ph must be numbers")
+    if isinstance(rpm, bool) or not isinstance(rpm, int):
+        raise ValueError("rpm must be an integer")
+    if isinstance(elapsed_ms, bool) or not isinstance(elapsed_ms, int):
+        raise ValueError("elapsed_ms must be an integer")
+
+    temperature = float(temperature)
+    ph = float(ph)
 
     if not math.isfinite(temperature) or not math.isfinite(ph):
         raise ValueError("temp and ph must be finite numbers")

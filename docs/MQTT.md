@@ -1,6 +1,6 @@
 # MQTT
 
-The MQTT receiver follows the [MQTT protocol reference](../MQTT_REFERENCE.md). Live and mock readings use the reference's four-field CSV payload; status uses plain-text `online` or `offline`.
+The MQTT receiver follows the [MQTT protocol reference](../MQTT_REFERENCE.md). Live and mock readings use the reference's four-field JSON payload; status uses plain-text `online` or `offline`.
 
 ## Configure the receiver
 
@@ -24,7 +24,7 @@ Sensor values outside the documented ranges are retained and logged with a warni
 
 ## Publish mock readings
 
-The mock publisher requires the Mosquitto client tools (`mosquitto_pub`). It publishes mock CSV readings to the reference mock topic every 500 ms. Run it from the repository root:
+The mock publisher requires the Mosquitto client tools (`mosquitto_pub`). It publishes mock JSON readings to the reference mock topic every 500 ms. Run it from the repository root:
 
 ```bash
 export MQTT_BROKER=your-broker-address

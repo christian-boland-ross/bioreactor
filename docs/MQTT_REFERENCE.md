@@ -15,16 +15,15 @@ Connect on the same local network and use a unique MQTT client ID.
 
 Subscribe to `bioreactor/sensors/data`.
 
-Each MQTT payload is plain-text CSV with exactly four fields, in this order:
+Each MQTT payload is a JSON object with exactly these four key-value pairs:
 
-```text
-temp,ph,rpm,elapsed_ms
-```
-
-Example payload:
-
-```text
-25.40,6.80,1200,1000
+```json
+{
+  "temp": 25.40,
+  "ph": 6.80,
+  "rpm": 1200,
+  "elapsed_ms": 1000
+}
 ```
 
 | Field | Type | Meaning |
@@ -34,9 +33,9 @@ Example payload:
 | `rpm` | Integer | Motor speed in revolutions per minute |
 | `elapsed_ms` | Integer | Milliseconds since the gateway's startup timer began |
 
-The example represents 25.40 degrees Celsius, pH 6.80, and 1200 RPM at 1000 ms. Split the payload on commas and parse the fields in the order above.
+The example represents 25.40 degrees Celsius, pH 6.80, and 1200 RPM at 1000 ms. The field names, types, and meanings are listed in the table above.
 
-There is no header row, JSON object, timestamp/date, or unit text in the payload. All sensor values arrive together on this topic; the current gateway sketch has no separate live temperature, pH, or RPM topics.
+There is no header row, timestamp/date, or unit text in the payload. All sensor values arrive together on this topic; the current gateway sketch has no separate live temperature, pH, or RPM topics.
 
 ## Timing and Validation
 
@@ -68,13 +67,13 @@ mosquitto_sub -h 10.95.86.109 -p 1883 -u bioreactor -P bioreactor123 -v \
 The `-v` option prints the topic followed by its payload:
 
 ```text
-bioreactor/sensors/data 25.40,6.80,1200,1000
+bioreactor/sensors/data {"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":1000}
 bioreactor/status online
 ```
 
 ## Mock Data for Testing
 
-Subscribe to `bioreactor/mock/esp32-to-broker/sensors/data`. The payload uses the same four CSV fields as live sensor data. Mock messages use QoS 1 (unlike live QoS 0) and are not retained.
+Subscribe to `bioreactor/mock/esp32-to-broker/sensors/data`. The payload uses the same four JSON key-value pairs as live sensor data. Mock messages use QoS 1 (unlike live QoS 0) and are not retained.
 
 Run `./scripts/mqtt/mock.sh` from the project directory to generate mock readings about every 500 ms. The mock timer starts at 0 and increments by 500 per cycle; it is simulated, not measured elapsed time.
 

@@ -26,7 +26,7 @@ Sensor values outside the receiver's expected ranges are retained and logged wit
 
 ## Publish mock readings
 
-The mock publisher requires the Mosquitto client tools (`mosquitto_pub`). It publishes mock JSON readings to the reference mock topic every 500 ms. Run it from the repository root:
+The mock publisher requires the Mosquitto client tools (`mosquitto_pub`). It publishes mock JSON readings to the reference mock topic every second. Temperature, pH, and RPM start at randomized values and drift within bounded ranges, so the demo looks more like changing sensor readings. `elapsed_ms` increases by 1000 each sample to match that interval. Run it from the repository root:
 
 ```bash
 export MQTT_BROKER=your-broker-address

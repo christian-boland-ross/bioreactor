@@ -40,16 +40,51 @@ fi
 
 publish_readings() {
   local elapsed_ms=0
+  local temp_centi=$((2300 + RANDOM % 501))
+  local ph_centi=$((650 + RANDOM % 61))
+  local rpm=$((900 + RANDOM % 401))
 
   while true; do
-    printf '{"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":%s}\n' "$elapsed_ms"
-    sleep 0.5
-    elapsed_ms=$((elapsed_ms + 500))
+    printf '{"temp":%d.%02d,"ph":%d.%02d,"rpm":%d,"elapsed_ms":%s}\n' \
+      "$((temp_centi / 100))" "$((temp_centi % 100))" \
+      "$((ph_centi / 100))" "$((ph_centi % 100))" \
+      "$rpm" "$elapsed_ms"
+    sleep 1
+    elapsed_ms=$((elapsed_ms + 1000))
     if (( elapsed_ms > 4294967295 )); then
       elapsed_ms=0
     fi
+
+    temp_centi=$((temp_centi + RANDOM % 31 - 15))
+    ph_centi=$((ph_centi + RANDOM % 7 - 3))
+    rpm=$((rpm + RANDOM % 81 - 40))
+
+    if (( temp_centi < 2200 )); then temp_centi=2200; fi
+    if (( temp_centi > 2800 )); then temp_centi=2800; fi
+    if (( ph_centi < 640 )); then ph_centi=640; fi
+    if (( ph_centi > 720 )); then ph_centi=720; fi
+    if (( rpm < 800 )); then rpm=800; fi
+    if (( rpm > 1400 )); then rpm=1400; fi
   done
 }
 
 echo "Publishing QoS 1 JSON mock readings to $MQTT_MOCK_TOPIC"
-publish_readings | mosquitto_pub "${mosquitto_args[@]}"
+publisher_pid=""
+
+stop_publisher() {
+  trap - EXIT INT TERM
+  if [[ -n "$publisher_pid" ]] && kill -0 "$publisher_pid" 2>/dev/null; then
+    kill "$publisher_pid" 2>/dev/null || true
+  fi
+  if [[ -n "$publisher_pid" ]]; then
+    wait "$publisher_pid" 2>/dev/null || true
+  fi
+}
+
+trap stop_publisher EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+publish_readings | mosquitto_pub "${mosquitto_args[@]}" &
+publisher_pid=$!
+wait "$publisher_pid"

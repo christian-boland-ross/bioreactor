@@ -73,7 +73,7 @@ Mock commands use `bioreactor/mock/broker-to-esp32/commands/#`. The networker lo
 
 ## Mock sensor data
 
-`bioreactor/mock/esp32-to-broker/sensors/data` uses the same four-field JSON sensor schema as the live topic. The mock publishers send QoS 1, non-retained messages about every 500 ms with simulated `elapsed_ms`.
+`bioreactor/mock/esp32-to-broker/sensors/data` uses the same four-field JSON sensor schema as the live topic. Mock publishers send QoS 1, non-retained messages with simulated `elapsed_ms`. `./scripts/mqtt/mock.sh` publishes every second, increments `elapsed_ms` by 1000, and varies temperature, pH, and RPM with bounded random drift; it does not model actual reactor dynamics. The networker mock publishers publish every 500 ms.
 
 - `./networker/scripts/mock.sh` publishes mock sensor data and mock commands using local networker credentials.
 - `./scripts/mqtt/mock.sh` publishes mock sensor data only, using `MQTT_BROKER`, `MQTT_USERNAME`, and `MQTT_PASSWORD` from the shell environment. `MQTT_BROKER` is required.

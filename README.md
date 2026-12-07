@@ -42,6 +42,7 @@ The sensor telemetry path is implemented in software: controller UART → networ
 
 ## Documentation
 
+- [Contributor quickstart](docs/contributing.md) — branch workflow, architecture, and checks for contributors.
 - [Backend](docs/backend.md) — MQTT-to-WebSocket bridge, receiver, and analysis tools.
 - [Frontend](docs/frontend.md) — dashboard development and WebSocket contract.
 - [MQTT setup](docs/mqtt.md) — broker, receiver, and mock publisher.

@@ -1,6 +1,6 @@
 # MQTT
 
-The MQTT receiver follows the [MQTT protocol reference](../MQTT_REFERENCE.md). Live and mock readings use the reference's four-field JSON payload; status uses plain-text `online` or `offline`.
+The MQTT receiver follows the [MQTT protocol reference](MQTT_REFERENCE.md). Live and mock readings use the four-field sensor JSON payload; status uses plain-text `online` or `offline`.
 
 ## Configure the receiver
 
@@ -20,7 +20,7 @@ Then run the receiver from `backend/`:
 python -m bioreactor.mqtt.client
 ```
 
-Sensor values outside the documented ranges are retained and logged with a warning. The MQTT receiver is currently separate from the WebSocket demo server.
+Sensor values outside the receiver's expected ranges are retained and logged with a warning. The MQTT receiver is currently separate from the WebSocket demo server. Its expected warning ranges differ from the controller's accepted command ranges; see [known gaps](TODO.md).
 
 ## Publish mock readings
 

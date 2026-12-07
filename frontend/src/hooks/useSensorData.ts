@@ -5,6 +5,12 @@ import { createWebSocket } from '../services/websocketClient'
 
 type ConnectionStatus = 'connected' | 'disconnected' | 'connecting'
 
+function isFiniteNumberOrNull(value: unknown): value is number | null {
+  return value === null || (
+    typeof value === 'number' && Number.isFinite(value)
+  )
+}
+
 function isSensorPacket(data: unknown): data is SensorPacket {
   if (typeof data !== 'object' || data === null) return false
 
@@ -12,10 +18,8 @@ function isSensorPacket(data: unknown): data is SensorPacket {
 
   return (
     typeof packet.timestamp === 'string' &&
-    typeof packet.temperature === 'number' &&
-    Number.isFinite(packet.temperature) &&
-    typeof packet.ph === 'number' &&
-    Number.isFinite(packet.ph) &&
+    isFiniteNumberOrNull(packet.temperature) &&
+    isFiniteNumberOrNull(packet.ph) &&
     typeof packet.stirringSpeed === 'number' &&
     Number.isFinite(packet.stirringSpeed)
   )

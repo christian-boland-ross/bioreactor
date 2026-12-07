@@ -37,7 +37,7 @@ function App() {
             title="Temperature"
             value={latestPacket.temperature}
             unit="°C"
-            status="normal"
+            status={latestPacket.temperature === null ? 'warning' : 'normal'}
             confirmedSetpoint={confirmedSetpoints.temperature}
             requestedSetpoint={requests.temperature?.request.value ?? null}
             requestStatus={requests.temperature?.status ?? null}

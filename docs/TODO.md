@@ -2,9 +2,9 @@
 
 ## Data integration
 
-- [ ] Connect the MQTT receiver or gateway feed to the dashboard. The dashboard currently reads synthetic WebSocket packets; it does not display broker data.
-- [ ] Define and implement an adapter between the MQTT sensor schema (`temp`, `ph`, `rpm`, `elapsed_ms`) and the dashboard WebSocket schema (`timestamp`, `temperature`, `ph`, `stirringSpeed`).
-- [ ] Agree how unavailable temperature/pH readings are represented. The gateway publishes JSON `null` for these readings, but the Python MQTT receiver currently rejects `null`.
+- [x] Connect the MQTT receiver or gateway feed to the dashboard WebSocket server.
+- [x] Map MQTT sensor fields to the dashboard packet schema; use backend UTC receive time because `elapsed_ms` is uptime, not wall-clock time.
+- [x] Represent unavailable temperature/pH readings as `null`; show them as unavailable and chart gaps.
 - [ ] Reconcile receiver warning ranges with the controller's accepted setpoint ranges. They describe different things and must not be presented as one shared operating limit.
 - [ ] Define stale-data behavior and operating-state reporting.
 

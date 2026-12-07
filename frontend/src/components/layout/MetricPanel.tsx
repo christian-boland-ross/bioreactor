@@ -13,7 +13,7 @@ import {
 
 interface MetricPanelProps {
   title: string
-  value: number
+  value: number | null
   unit: string
   status: 'normal' | 'warning' | 'critical'
   confirmedSetpoint: number
@@ -87,7 +87,7 @@ function MetricPanel({
 
         <div className="mt-1 flex items-baseline gap-3">
         <p className="text-3xl font-semibold text-white">
-            {value}
+            {value ?? '--'}
             <span className="ml-2 text-base text-gray-400">{unit}</span>
         </p>
 
@@ -197,6 +197,7 @@ function MetricPanel({
                 dataKey={metric}
                 stroke={colour}
                 strokeWidth={2}
+                connectNulls={false}
                 dot={false}
                 activeDot={{ r: 5 }}
               />

@@ -10,10 +10,21 @@ import json
 import math
 import signal
 import time
+from collections.abc import Callable
+from typing import TypedDict
 
 import paho.mqtt.client as mqtt
 
 from bioreactor.mqtt import config, data_logger
+
+
+class SensorValues(TypedDict):
+    temp: float | None
+    ph: float | None
+    rpm: int
+
+
+SensorCallback = Callable[[SensorValues, int], None]
 
 
 # ---------- In-memory storage ----------
@@ -65,7 +76,7 @@ def get_readings(sensor_type):
 
 
 # ---------- Reading incoming messages ----------
-def parse_sensor_payload(payload_bytes: bytes) -> tuple[dict[str, float | int], int]:
+def parse_sensor_payload(payload_bytes: bytes) -> tuple[SensorValues, int]:
     """Parse the reference JSON payload."""
 
     try:
@@ -92,22 +103,26 @@ def parse_sensor_payload(payload_bytes: bytes) -> tuple[dict[str, float | int], 
     rpm = payload["rpm"]
     elapsed_ms = payload["elapsed_ms"]
 
-    if (
-        isinstance(temperature, bool)
-        or not isinstance(temperature, (int, float))
-        or isinstance(ph, bool)
-        or not isinstance(ph, (int, float))
+    if temperature is not None and (
+        isinstance(temperature, bool) or not isinstance(temperature, (int, float))
     ):
-        raise ValueError("temp and ph must be numbers")
+        raise ValueError("temp must be a number or null")
+    if ph is not None and (
+        isinstance(ph, bool) or not isinstance(ph, (int, float))
+    ):
+        raise ValueError("ph must be a number or null")
     if isinstance(rpm, bool) or not isinstance(rpm, int):
         raise ValueError("rpm must be an integer")
     if isinstance(elapsed_ms, bool) or not isinstance(elapsed_ms, int):
         raise ValueError("elapsed_ms must be an integer")
 
-    temperature = float(temperature)
-    ph = float(ph)
+    temperature = float(temperature) if temperature is not None else None
+    ph = float(ph) if ph is not None else None
 
-    if not math.isfinite(temperature) or not math.isfinite(ph):
+    if (
+        (temperature is not None and not math.isfinite(temperature))
+        or (ph is not None and not math.isfinite(ph))
+    ):
         raise ValueError("temp and ph must be finite numbers")
     if not 0 <= elapsed_ms <= MAX_ELAPSED_MS:
         raise ValueError(f"elapsed_ms must be between 0 and {MAX_ELAPSED_MS}")
@@ -127,10 +142,12 @@ def parse_status_payload(payload_bytes: bytes) -> str:
     return status
 
 
-def validate_sensor_ranges(values: dict[str, float | int]) -> list[str]:
+def validate_sensor_ranges(values: SensorValues) -> list[str]:
     warnings = []
     for sensor, (minimum, maximum) in SENSOR_RANGES.items():
         value = values[sensor]
+        if value is None:
+            continue
         if not minimum <= value <= maximum:
             warnings.append(
                 f"{sensor}={value:g} is outside the expected range {minimum:g}-{maximum:g}"
@@ -192,9 +209,14 @@ def on_message(client, userdata, msg):
         print(f"Sensor validation warning: {warning}; reading retained")
 
     for sensor_type, value in values.items():
+        if value is None:
+            continue
         record = {"elapsed_ms": elapsed_ms, "value": value}
         store_reading(sensor_type, record)
         data_logger.log_reading(sensor_type, record)
+
+    if callable(userdata):
+        userdata(values, elapsed_ms)
 
     print(
         f"[{msg.topic}] elapsed_ms={elapsed_ms}, "
@@ -229,10 +251,11 @@ client = create_client()
 
 
 # ---------- Start / stop ----------
-def start():
+def start(on_sensor_reading: SensorCallback | None = None) -> None:
     """Connects to the broker and receives messages in a background thread."""
 
     config.validate_mqtt_config()
+    client.user_data_set(on_sensor_reading)
 
     # connect_async() does not fail if the broker is down right now.
     # The background thread keeps retrying until it succeeds.

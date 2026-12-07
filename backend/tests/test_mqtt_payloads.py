@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from unittest.mock import call, patch
+from unittest.mock import Mock, call, patch
 
 from bioreactor.mqtt import client, config
 
@@ -15,10 +15,21 @@ class MqttPayloadTests(unittest.TestCase):
         self.assertIsInstance(values["rpm"], int)
         self.assertEqual(elapsed_ms, 1000)
 
+    def test_parses_null_sensor_readings(self):
+        values, elapsed_ms = client.parse_sensor_payload(
+            b'{"temp":null,"ph":6.80,"rpm":1200,"elapsed_ms":1000}'
+        )
+
+        self.assertEqual(values, {"temp": None, "ph": 6.8, "rpm": 1200})
+        self.assertEqual(elapsed_ms, 1000)
+        self.assertEqual(client.validate_sensor_ranges(values), [])
+
     def test_rejects_malformed_or_impossible_sensor_json(self):
         payloads = (
             b'{"temp":25.40,"ph":6.80,"rpm":1200}',
             b'{"temp":25.40,"ph":6.80,"rpm":1200.0,"elapsed_ms":1000}',
+            b'{"temp":25.40,"ph":null,"rpm":1200.0,"elapsed_ms":1000}',
+            b'{"temp":null,"ph":6.80,"rpm":null,"elapsed_ms":1000}',
             b'{"temp":"nan","ph":6.80,"rpm":1200,"elapsed_ms":1000}',
             b'{"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":-1}',
             b'{"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":4294967296}',
@@ -59,6 +70,31 @@ class MqttPayloadTests(unittest.TestCase):
 
             self.assertEqual(log_reading.call_args_list, [call(*record) for record in expected_records])
             self.assertEqual(client.get_readings("rpm"), [{"elapsed_ms": 1000, "value": 1200}])
+
+    def test_sensor_message_forwards_packet_and_only_logs_available_readings(self):
+        message = SimpleNamespace(
+            topic=config.MQTT_SENSOR_TOPIC,
+            payload=b'{"temp":null,"ph":6.80,"rpm":1200,"elapsed_ms":1000}',
+            retain=False,
+        )
+        expected_records = [
+            ("ph", {"elapsed_ms": 1000, "value": 6.8}),
+            ("rpm", {"elapsed_ms": 1000, "value": 1200}),
+        ]
+        on_sensor_reading = Mock()
+
+        with (
+            patch.dict(client.sensor_data, {sensor: [] for sensor in client.SENSOR_TYPES}, clear=True),
+            patch.object(client.data_logger, "log_reading") as log_reading,
+            patch("builtins.print"),
+        ):
+            client.on_message(None, on_sensor_reading, message)
+
+            self.assertEqual(log_reading.call_args_list, [call(*record) for record in expected_records])
+            on_sensor_reading.assert_called_once_with(
+                {"temp": None, "ph": 6.8, "rpm": 1200},
+                1000,
+            )
 
     def test_status_message_is_processed_and_retention_is_preserved_in_feedback(self):
         message = SimpleNamespace(

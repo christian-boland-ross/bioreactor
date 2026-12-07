@@ -1,8 +1,8 @@
 // A packet containing all sensor readings at a particular time
 export interface SensorPacket {
   timestamp: string
-  ph: number
-  temperature: number
+  ph: number | null
+  temperature: number | null
   stirringSpeed: number
 }
 

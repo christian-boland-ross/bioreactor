@@ -4,7 +4,9 @@ The MQTT receiver follows the [MQTT protocol reference](MQTT_REFERENCE.md). Live
 
 ## Configure the receiver
 
-Set the broker values in `backend/.env`:
+When `backend/.env` is absent, `./run.sh` creates a loopback-only local demo broker configuration and starts the mock sensor publisher. This requires Mosquitto and `mosquitto_pub` to be installed; it is intended for dashboard development and is not reachable by the physical gateway.
+
+For live telemetry, set the broker values in `backend/.env`:
 
 ```dotenv
 MQTT_BROKER=your-broker-address
@@ -20,7 +22,7 @@ Then run the receiver from `backend/`:
 python -m bioreactor.mqtt.client
 ```
 
-Sensor values outside the receiver's expected ranges are retained and logged with a warning. The MQTT receiver is currently separate from the WebSocket demo server. Its expected warning ranges differ from the controller's accepted command ranges; see [known gaps](TODO.md).
+Sensor values outside the receiver's expected ranges are retained and logged with a warning. The WebSocket server starts this receiver and forwards its readings to the dashboard. Its expected warning ranges differ from the controller's accepted command ranges; see [known gaps](TODO.md).
 
 ## Publish mock readings
 

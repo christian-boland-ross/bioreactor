@@ -1,11 +1,22 @@
-import math
 from datetime import datetime, timezone
+from typing import TypedDict
 
 
-def create_sensor_packet(sequence: int) -> dict[str, str | float | int]:
+class DashboardSensorPacket(TypedDict):
+    timestamp: str
+    temperature: float | None
+    ph: float | None
+    stirringSpeed: int
+
+
+def create_dashboard_packet(
+    temperature: float | None,
+    ph: float | None,
+    stirring_speed: int,
+) -> DashboardSensorPacket:
     return {
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "temperature": round(37.0 + 0.3 * math.sin(sequence / 5), 2),
-        "ph": round(7.0 + 0.05 * math.sin(sequence / 8), 2),
-        "stirringSpeed": 150 + round(5 * math.sin(sequence / 6)),
+        "temperature": temperature,
+        "ph": ph,
+        "stirringSpeed": stirring_speed,
     }

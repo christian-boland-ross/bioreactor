@@ -93,8 +93,8 @@ The networker requires exactly seven fields. A controller sensor value of `nan` 
 
 ## Compatibility notes
 
-- The Python MQTT receiver accepts only finite numeric `temp` and `ph` values. It currently rejects JSON `null`, which the gateway emits when a controller sensor reports `nan`. The receiver is therefore not compatible with those fault samples yet.
+- The Python MQTT receiver accepts finite numeric `temp`/`ph` values or JSON `null` when a sensor is unavailable. Missing values are forwarded to the dashboard as `null` and omitted from the receiver's numeric log.
 - The receiver's warning ranges (temperature 18–30 °C, pH 3.0–7.5, RPM 500–1500) are not the controller's command limits (25–35 °C, pH 6–8, RPM 250–1000 or 0). Receiver range checks warn but do not discard readings.
-- The dashboard expects WebSocket fields `timestamp`, `temperature`, `ph`, and `stirringSpeed`; it does not subscribe to MQTT. No MQTT-to-dashboard adapter is implemented.
+- The dashboard server subscribes to MQTT and maps `temp` to `temperature`, `ph` to `ph`, and `rpm` to `stirringSpeed`. The WebSocket `timestamp` is the UTC time the backend receives the MQTT message; `elapsed_ms` remains available for sensor logging but is not a wall-clock timestamp.
 
 See the [networker guide](networker.md), [broker connection guide](connecting.md), and [backend guide](backend.md) for setup details.

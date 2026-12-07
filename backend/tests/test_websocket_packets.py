@@ -1,21 +1,27 @@
 import unittest
 from datetime import datetime
 
-from bioreactor.websocket.packets import create_sensor_packet
+from bioreactor.websocket.packets import create_dashboard_packet
 
 
 class SensorPacketTests(unittest.TestCase):
-    def test_packet_matches_dashboard_contract(self):
-        packet = create_sensor_packet(0)
+    def test_mqtt_values_map_to_dashboard_contract(self):
+        packet = create_dashboard_packet(25.4, 6.8, 1200)
 
         self.assertEqual(
             set(packet),
             {"timestamp", "temperature", "ph", "stirringSpeed"},
         )
         datetime.fromisoformat(packet["timestamp"])
+        self.assertEqual(packet["temperature"], 25.4)
+        self.assertEqual(packet["ph"], 6.8)
+        self.assertEqual(packet["stirringSpeed"], 1200)
 
-        for field in ("temperature", "ph", "stirringSpeed"):
-            self.assertIsInstance(packet[field], (int, float))
+    def test_packet_preserves_unavailable_sensor_values(self):
+        packet = create_dashboard_packet(None, 6.8, 1200)
+
+        self.assertIsNone(packet["temperature"])
+        self.assertEqual(packet["ph"], 6.8)
 
 
 if __name__ == "__main__":

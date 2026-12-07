@@ -1,6 +1,7 @@
 # Backend
 .venv/
 .env
+/backend/mosquitto-demo.conf
 __pycache__/
 *.pyc
 backend/data/sensor_log.json*

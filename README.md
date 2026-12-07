@@ -4,15 +4,28 @@ Coursework for UCL's *ENGF0001: Engineering Challenges 26-27*. The project combi
 
 ## Quick start
 
-To run the current dashboard demo and its synthetic WebSocket server, install Node.js 20.19+ or 22.12+, Python 3.10+, and Bash, then run from the repository root:
+Install Node.js 20.19+ or 22.12+, Python 3.10+, and Bash. The default local demo also requires Mosquitto and `mosquitto_pub`; on Ubuntu/Debian, install them with:
+
+```bash
+sudo apt update
+sudo apt install mosquitto mosquitto-clients
+```
+
+The package may start its own broker service on port 1883. The local demo also uses that port, so if the service is active, stop it before running the demo:
+
+```bash
+sudo systemctl stop mosquitto
+```
+
+If you already have a broker you intend to use, leave it running and configure `backend/.env` with its address and optional credentials. `run.sh` will use it instead of starting the local demo. The [backend guide](docs/backend.md) has more details.
+
+Run from the repository root:
 
 ```bash
 ./run.sh
 ```
 
-Open <http://localhost:5173>. Press **Ctrl+C** to stop both services.
-
-This quick start does **not** start the MQTT broker or connect MQTT data to the dashboard. The MQTT receiver and the browser demo currently run separately; see the documentation for their setup and known integration gaps.
+Without a live broker configuration, `run.sh` creates ignored local configuration, starts a loopback-only broker, and publishes mock readings. Open <http://localhost:5173>. Press **Ctrl+C** to stop the services.
 
 ## Hardware firmware
 
@@ -25,7 +38,7 @@ From the repository root, use `make controller` or `make network` to compile the
 
 ## Documentation
 
-- [Backend](docs/backend.md) — WebSocket demo, MQTT receiver, and analysis tools.
+- [Backend](docs/backend.md) — MQTT-to-WebSocket bridge, receiver, and analysis tools.
 - [Frontend](docs/frontend.md) — dashboard development and WebSocket contract.
 - [MQTT setup](docs/mqtt.md) — broker, receiver, and mock publisher.
 - [Networker setup](docs/networker.md) — gateway firmware and scripts.
@@ -37,11 +50,11 @@ From the repository root, use `make controller` or `make network` to compile the
 ## Repository layout
 
 ```text
-backend/       Python MQTT receiver, analysis, and WebSocket demo
+backend/       Python MQTT receiver, analysis, and WebSocket bridge
 controller/    Controller board firmware
 docs/          Project guides and protocol references
 frontend/      React dashboard
 networker/     MQTT gateway firmware and scripts
 scripts/       Repository-level development utilities
-run.sh         Start the dashboard and WebSocket demo
+run.sh         Start the dashboard and MQTT-to-WebSocket bridge
 ```

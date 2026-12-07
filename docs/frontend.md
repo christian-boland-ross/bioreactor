@@ -13,7 +13,7 @@ npm run dev
 
 Open the URL printed by Vite, normally <http://localhost:5173>.
 
-The dashboard connects to `ws://localhost:8000/ws` by default. Override this with the Vite environment variable `VITE_WEBSOCKET_URL`. The default server sends synthetic readings; the dashboard is not yet wired to MQTT.
+The dashboard connects to `ws://localhost:8000/ws` by default. Override this with the Vite environment variable `VITE_WEBSOCKET_URL`. Without `backend/.env`, `./run.sh` starts a loopback broker and mock sensor publisher. For live readings, configure `MQTT_BROKER` in `backend/.env` before starting the backend. Missing temperature or pH values are shown as `--` and leave gaps in the corresponding chart.
 
 To connect to a demo server on another computer on your local network, start the dashboard with that computer's IP address:
 
@@ -54,4 +54,4 @@ The dashboard expects one JSON sensor packet at a time:
 }
 ```
 
-This browser-facing WebSocket schema is distinct from the MQTT sensor schema in the [protocol reference](MQTT_REFERENCE.md). A data adapter is still needed before the MQTT telemetry can feed this dashboard.
+This browser-facing WebSocket schema is distinct from the MQTT sensor schema in the [protocol reference](MQTT_REFERENCE.md). The backend maps the MQTT fields to this schema and uses its UTC receive time for `timestamp`, because MQTT `elapsed_ms` is uptime rather than wall-clock time. `temperature` and `ph` may be JSON `null` when the gateway reports a faulty or unavailable sensor.

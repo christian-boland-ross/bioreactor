@@ -4,7 +4,13 @@ The Mosquitto broker runs on one laptop. The networker ESP32 and client devices 
 
 ## Host setup
 
-1. Install Mosquitto and the Mosquitto client tools.
+1. Install Mosquitto and the Mosquitto client tools. On Ubuntu/Debian:
+
+   ```sh
+   sudo apt update
+   sudo apt install mosquitto mosquitto-clients
+   ```
+
 2. Copy `networker/creds.example.h` to `networker/creds.h` and `networker/mosquitto.example.conf` to `networker/mosquitto.conf` once per local setup. Set the Wi-Fi and broker details in local `creds.h`; keep both local configuration files ignored by Git. Update them only when the network or credentials change.
 3. Configure the broker listener in `networker/mosquitto.conf` for the laptop's current local IP. The example listens on loopback only. On Windows, run `.\networker\scripts\windows\set-broker-ip.ps1`; on other systems, edit the listener address manually. Create `networker/mosquitto.passwd` locally with `mosquitto_passwd -c networker/mosquitto.passwd bioreactor`; never commit it.
 4. Allow inbound TCP port 1883 in the host firewall, if required.
@@ -13,6 +19,8 @@ The Mosquitto broker runs on one laptop. The networker ESP32 and client devices 
    ```sh
    ./networker/scripts/broker.sh
    ```
+
+   The package may already have started a system Mosquitto service on port 1883. If this command reports that the port is in use, stop that service with `sudo systemctl stop mosquitto` before retrying.
 
 6. Configure `MQTT_HOST` in `networker/creds.h` to the same laptop IP, then compile and upload the networker:
 

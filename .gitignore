@@ -32,3 +32,6 @@ dist-ssr
 *.sln
 *.sw?
 .env.local
+
+build/
+BUILD/

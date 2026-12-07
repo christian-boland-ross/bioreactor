@@ -20,7 +20,7 @@
 
 - `networker/creds.h`, `networker/mosquitto.conf`, and `networker/mosquitto.passwd` are local setup files and must not be committed.
 - Start from the tracked `networker/creds.example.h` and `networker/mosquitto.example.conf` templates. Create the password file once per broker setup; do not generate or overwrite it on every run.
-- `run.sh` creates ignored `backend/.env` and `backend/mosquitto-demo.conf` files for a loopback-only mock-data demo when no live broker configuration exists. Do not overwrite existing local configuration files.
+- `run.sh` creates an ignored `backend/.env` for a loopback-only mock-data demo when no live broker configuration exists. Do not overwrite existing local configuration files.
 - Keep real Wi-Fi/MQTT credentials out of source, docs, logs, and examples. Update `.gitignore` if new local credential paths are added.
 
 ## Validation

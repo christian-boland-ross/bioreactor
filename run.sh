@@ -6,7 +6,6 @@ BACKEND_DIR="$ROOT_DIR/backend"
 FRONTEND_DIR="$ROOT_DIR/frontend"
 VENV_DIR="$BACKEND_DIR/.venv"
 VENV_PYTHON="$VENV_DIR/bin/python"
-DEMO_BROKER_CONFIG="$BACKEND_DIR/mosquitto-demo.conf"
 DEMO_MQTT_PORT=1883
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -60,13 +59,6 @@ if [[ "$local_demo" == true ]]; then
     )
   fi
 
-  if [[ ! -f "$DEMO_BROKER_CONFIG" ]]; then
-    (
-      umask 077
-      printf 'listener %s 127.0.0.1\nallow_anonymous true\n' "$DEMO_MQTT_PORT" \
-        > "$DEMO_BROKER_CONFIG"
-    )
-  fi
 fi
 
 if [[ ! -x "$VENV_PYTHON" ]]; then
@@ -103,6 +95,7 @@ wait_for_local_broker() {
     if ! kill -0 "$broker_pid" 2>/dev/null; then
       wait "$broker_pid" 2>/dev/null || true
       echo "Error: local Mosquitto broker exited during startup." >&2
+      echo "Check whether port $DEMO_MQTT_PORT is already in use; the local demo broker must bind to 127.0.0.1." >&2
       return 1
     fi
 
@@ -111,6 +104,12 @@ wait_for_local_broker() {
 
   echo "Error: local Mosquitto broker did not become ready on 127.0.0.1:$DEMO_MQTT_PORT." >&2
   return 1
+}
+
+local_broker_is_listening() {
+  "$VENV_PYTHON" -c \
+    'import socket, sys; socket.create_connection(("127.0.0.1", int(sys.argv[1])), timeout=0.2).close()' \
+    "$DEMO_MQTT_PORT" >/dev/null 2>&1
 }
 
 stop_processes() {
@@ -134,13 +133,14 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 if [[ "$local_demo" == true ]]; then
-  echo "Starting loopback-only MQTT demo broker on 127.0.0.1:$DEMO_MQTT_PORT"
-  (
-    cd "$ROOT_DIR"
-    exec mosquitto -c "$DEMO_BROKER_CONFIG" -v
-  ) &
-  broker_pid=$!
-  wait_for_local_broker
+  if local_broker_is_listening; then
+    echo "Reusing the local MQTT broker on 127.0.0.1:$DEMO_MQTT_PORT"
+  else
+    echo "Starting loopback-only MQTT demo broker on 127.0.0.1:$DEMO_MQTT_PORT"
+    mosquitto -p "$DEMO_MQTT_PORT" -v &
+    broker_pid=$!
+    wait_for_local_broker
+  fi
 fi
 
 echo "Starting MQTT-to-dashboard server on ${BIOREACTOR_HOST:-127.0.0.1}:8000/ws"

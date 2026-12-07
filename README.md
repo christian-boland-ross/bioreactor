@@ -11,13 +11,13 @@ sudo apt update
 sudo apt install mosquitto mosquitto-clients
 ```
 
-The package may start its own broker service on port 1883. The local demo also uses that port, so if the service is active, stop it before running the demo:
+The package may start its own broker service on port 1883. `run.sh` reuses a broker already listening on `127.0.0.1:1883`. If that broker requires credentials, either stop it to use the anonymous local demo:
 
 ```bash
 sudo systemctl stop mosquitto
 ```
 
-If you already have a broker you intend to use, leave it running and configure `backend/.env` with its address and optional credentials. `run.sh` will use it instead of starting the local demo. The [backend guide](docs/backend.md) has more details.
+Or configure the existing broker in `backend/.env`, remove `BIOREACTOR_LOCAL_DEMO=1`, and keep the service running. The [backend guide](docs/backend.md) has more details.
 
 Run from the repository root:
 
@@ -25,7 +25,7 @@ Run from the repository root:
 ./run.sh
 ```
 
-Without a live broker configuration, `run.sh` creates ignored local configuration, starts a loopback-only broker, and publishes mock readings. Open <http://localhost:5173>. Press **Ctrl+C** to stop the services.
+Without a live broker configuration, `run.sh` creates an ignored `backend/.env`, starts Mosquitto in its built-in local-only mode, and publishes mock readings. Open <http://localhost:5173>. Press **Ctrl+C** to stop the services.
 
 ## Hardware firmware
 

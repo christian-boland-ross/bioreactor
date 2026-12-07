@@ -11,13 +11,13 @@ sudo apt update
 sudo apt install mosquitto mosquitto-clients
 ```
 
-The package may start a system broker on port 1883. The local demo starts its own broker on the same port, so stop the system service first if it is running:
+The package may start a system broker on port 1883. `run.sh` reuses a broker already listening on `127.0.0.1:1883`. If it requires credentials, stop the system service to use the anonymous local demo:
 
 ```bash
 sudo systemctl stop mosquitto
 ```
 
-Only stop that service when using the local demo. If it is the broker you want to use, configure its address and credentials in `backend/.env`; `run.sh` then leaves it running and does not start the local demo broker.
+If you want to use the system broker, configure its address and credentials in `backend/.env` and remove `BIOREACTOR_LOCAL_DEMO=1`; `run.sh` then leaves it running and does not start the local demo publisher.
 
 Run these commands from `backend/`:
 
@@ -40,11 +40,11 @@ Run these from `backend/`:
 
 Running the WebSocket server directly requires a valid `MQTT_BROKER` setting; only `./run.sh` bootstraps the local demo configuration.
 
-The WebSocket server listens at `ws://127.0.0.1:8000/ws` by default. When `backend/.env` is absent, `./run.sh` creates an ignored local demo configuration and starts Mosquitto plus the mock sensor publisher. This requires Mosquitto and `mosquitto_pub` to be installed; it does not require Wi-Fi or hardware.
+The WebSocket server listens at `ws://127.0.0.1:8000/ws` by default. When `backend/.env` is absent, `./run.sh` creates an ignored local demo configuration and starts Mosquitto in its built-in local-only mode, plus the mock sensor publisher. This requires Mosquitto and `mosquitto_pub` to be installed; it does not require Wi-Fi or hardware.
 
 For live gateway telemetry, create or edit `backend/.env` with the broker settings below before running `./run.sh`. The launcher then uses the configured broker and does not start its local demo. To switch the generated demo config to live MQTT, replace `MQTT_BROKER=127.0.0.1` with the broker address and remove `BIOREACTOR_LOCAL_DEMO=1`. If the configured broker is unavailable, the MQTT client retries and the dashboard waits for live data.
 
-The local demo broker listens only on `127.0.0.1` and allows anonymous connections; do not expose this demo configuration to a network. The physical gateway needs separate Wi-Fi and broker settings in `networker/creds.h`; see the [networker guide](networker.md).
+The local demo broker listens only on localhost and allows anonymous connections; do not expose it to a network. The physical gateway needs separate Wi-Fi and broker settings in `networker/creds.h`; see the [networker guide](networker.md).
 
 The bridge maps `temp` to `temperature`, `ph` to `ph`, and `rpm` to `stirringSpeed`. Since the gateway's `elapsed_ms` is uptime rather than wall-clock time, the WebSocket `timestamp` is the backend's UTC receive time. Unavailable temperature or pH readings remain `null`; the dashboard shows them as unavailable and leaves gaps in their charts.
 

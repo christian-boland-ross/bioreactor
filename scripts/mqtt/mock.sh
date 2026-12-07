@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-MQTT_BROKER="${MQTT_BROKER:-10.95.86.109}"
+MQTT_BROKER="${MQTT_BROKER:-}"
 MQTT_PORT="${MQTT_PORT:-1883}"
 MQTT_USERNAME="${MQTT_USERNAME:-}"
 MQTT_PASSWORD="${MQTT_PASSWORD:-}"
 MQTT_MOCK_TOPIC="${MQTT_MOCK_TOPIC:-bioreactor/mock/esp32-to-broker/sensors/data}"
+
+if [[ -z "$MQTT_BROKER" ]]; then
+  echo "Error: set MQTT_BROKER to the broker host or IP address." >&2
+  exit 1
+fi
 
 if ! command -v mosquitto_pub >/dev/null 2>&1; then
   echo "Error: install the Mosquitto client tools to use this script." >&2

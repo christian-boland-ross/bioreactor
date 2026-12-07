@@ -4,12 +4,13 @@
 
 | Setting | Value |
 | --- | --- |
-| Broker host | `10.95.86.109` (configured laptop Wi-Fi IP; confirm if it changes) |
+| Broker host | `<HOST_IP>` (ask the broker host for its current Wi-Fi IP) |
 | Port | `1883` (MQTT over TCP without TLS) |
-| Username | `bioreactor` |
-| Password | `bioreactor123` |
+| Username | `<MQTT_USERNAME>` |
+| Password | Obtain securely from the broker host; do not add it to this file |
 
-Connect on the same local network and use a unique MQTT client ID.
+Connect on the same local network and use a unique MQTT client ID. Do not commit
+live broker credentials.
 
 ## Live Sensor Data
 
@@ -59,7 +60,7 @@ The plain-text payload is `online` or `offline`. Status is retained, so a new su
 With the Mosquitto client tools installed, run:
 
 ```sh
-mosquitto_sub -h 10.95.86.109 -p 1883 -u bioreactor -P bioreactor123 -v \
+mosquitto_sub -h <HOST_IP> -p 1883 -u <MQTT_USERNAME> -P '<MQTT_PASSWORD>' -v \
   -t 'bioreactor/sensors/data' \
   -t 'bioreactor/status'
 ```
@@ -77,10 +78,10 @@ Subscribe to `bioreactor/mock/esp32-to-broker/sensors/data`. The payload uses th
 
 Run `./scripts/mqtt/mock.sh` from the project directory to generate mock readings about every 500 ms. The mock timer starts at 0 and increments by 500 per cycle; it is simulated, not measured elapsed time.
 
-The script uses the reference broker host by default. Set `MQTT_BROKER`, `MQTT_PORT`, `MQTT_USERNAME`, or `MQTT_PASSWORD` in the environment to override connection settings.
+Set `MQTT_BROKER`, `MQTT_PORT`, `MQTT_USERNAME`, and `MQTT_PASSWORD` in the environment before running the mock publisher. `MQTT_BROKER` is required; the script does not use a built-in broker address.
 
 ```sh
-mosquitto_sub -h 10.95.86.109 -p 1883 -u bioreactor -P bioreactor123 -v \
+mosquitto_sub -h <HOST_IP> -p 1883 -u <MQTT_USERNAME> -P '<MQTT_PASSWORD>' -v \
   -t 'bioreactor/mock/esp32-to-broker/sensors/data'
 ```
 

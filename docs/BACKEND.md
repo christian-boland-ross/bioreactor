@@ -23,7 +23,17 @@ Run these from `backend/`:
 | `python -m bioreactor.analysis.anomaly_detection` | Analyse saved readings and print detected anomalies |
 | `python -m unittest discover -s tests -v` | Run backend tests |
 
-The WebSocket server listens at `ws://127.0.0.1:8000/ws` and sends a sample packet once per second. It does not connect to MQTT. The dashboard reconnects automatically if the WebSocket server is temporarily unavailable.
+The WebSocket server listens at `ws://127.0.0.1:8000/ws` by default and sends a sample packet once per second. It does not connect to MQTT. The dashboard reconnects automatically if the WebSocket server is temporarily unavailable.
+
+To let another device on your local network connect, set `BIOREACTOR_HOST=0.0.0.0` before starting the server (or `./run.sh`). This listens on all network interfaces; only do this on a trusted network, and allow inbound TCP port 8000 in the host's firewall if needed. The WebSocket endpoint has no authentication.
+
+For example, to host the demo on a friend's computer, they can run:
+
+```bash
+BIOREACTOR_HOST=0.0.0.0 ./run.sh
+```
+
+Then connect the dashboard on another computer by setting `VITE_WEBSOCKET_URL` to `ws://<host-ip>:8000/ws` when starting it. See the [frontend guide](FRONTEND.md) for the client command.
 
 ## MQTT configuration
 

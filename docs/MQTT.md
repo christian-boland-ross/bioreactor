@@ -34,4 +34,4 @@ export MQTT_PASSWORD=your-password
 ./scripts/mqtt/mock.sh
 ```
 
-The script reads connection settings from the shell environment, not from `backend/.env`. It defaults to the broker host in the protocol reference if `MQTT_BROKER` is unset.
+The script reads connection settings from the shell environment, not from `backend/.env`. Set `MQTT_BROKER` explicitly; the script exits with an error if it is unset.

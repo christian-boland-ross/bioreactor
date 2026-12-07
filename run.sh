@@ -67,7 +67,7 @@ trap stop_processes EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-echo "Starting backend WebSocket server at ws://127.0.0.1:8000/ws"
+echo "Starting backend WebSocket server on ${BIOREACTOR_HOST:-127.0.0.1}:8000/ws"
 (
   cd "$BACKEND_DIR"
   exec "$VENV_PYTHON" -m bioreactor.websocket.server

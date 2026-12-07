@@ -1,12 +1,13 @@
 import asyncio
 import json
+import os
 
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
 from bioreactor.websocket.packets import create_sensor_packet
 
-HOST = "127.0.0.1"
+HOST = os.environ.get("BIOREACTOR_HOST", "127.0.0.1")
 PORT = 8000
 SEND_INTERVAL_SECONDS = 1
 

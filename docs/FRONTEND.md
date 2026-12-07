@@ -15,6 +15,14 @@ Open the URL printed by Vite, normally <http://localhost:5173>.
 
 The dashboard connects to `ws://localhost:8000/ws` by default. Override this with the Vite environment variable `VITE_WEBSOCKET_URL`.
 
+To connect to a demo server on another computer on your local network, start the dashboard with that computer's IP address:
+
+```bash
+VITE_WEBSOCKET_URL=ws://<host-ip>:8000/ws ./run.sh
+```
+
+Replace `<host-ip>` with the server computer's local/hotspot IP address. The server must be listening on its network interfaces (`BIOREACTOR_HOST=0.0.0.0`) and allow inbound TCP port 8000. Start the dashboard from the repository root for this command.
+
 ## Commands
 
 | Command | Description |

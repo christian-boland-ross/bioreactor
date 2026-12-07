@@ -1,94 +1,100 @@
-# MQTT Sensor Receiver Reference
+# MQTT Reference
 
-## Connection
+Sensor and actuator telemetry published to MQTT is JSON: each measurement is a named key-value pair in a JSON object. It is **not CSV**. CSV is used only on the private UART link between the two boards, described at the end of this reference. The dashboard's WebSocket packet format is separate; see the [frontend guide](frontend.md).
 
-| Setting | Value |
-| --- | --- |
-| Broker host | `<HOST_IP>` (ask the broker host for its current Wi-Fi IP) |
-| Port | `1883` (MQTT over TCP without TLS) |
-| Username | `<MQTT_USERNAME>` |
-| Password | Obtain securely from the broker host; do not add it to this file |
+## Connection and security
 
-Connect on the same local network and use a unique MQTT client ID. Do not commit
-live broker credentials.
+- The broker listens on TCP port `1883` without TLS.
+- Copy `networker/creds.example.h` and `networker/mosquitto.example.conf` to the corresponding local configuration names, then set the broker host and credentials in `networker/creds.h`. Create `networker/mosquitto.passwd` locally for the broker.
+- Do not commit credentials or password files. Use the tracked `networker/creds.example.h` as a template.
+- Use a trusted network. MQTT credentials and messages are not encrypted on this listener.
 
-## Live Sensor Data
+## MQTT JSON telemetry
 
-Subscribe to `bioreactor/sensors/data`.
+Each MQTT telemetry topic carries one JSON object. Keys identify the measurements; values are numbers or `null` where specified.
 
-Each MQTT payload is a JSON object with exactly these four key-value pairs:
+### Sensor readings
+
+Topic: `bioreactor/sensors/data`
 
 ```json
 {
-  "temp": 25.40,
-  "ph": 6.80,
-  "rpm": 1200,
-  "elapsed_ms": 1000
+  "temp": 30.10,
+  "ph": 7.02,
+  "rpm": 500,
+  "elapsed_ms": 1234
 }
 ```
 
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `temp` | Decimal | Temperature in degrees Celsius, two decimal places |
-| `ph` | Decimal | pH, two decimal places |
-| `rpm` | Integer | Motor speed in revolutions per minute |
-| `elapsed_ms` | Integer | Milliseconds since the gateway's startup timer began |
+`temp` and `ph` are numbers or JSON `null` when the controller reports an unavailable/faulty sensor reading. `rpm` and `elapsed_ms` are integers.
 
-The example represents 25.40 degrees Celsius, pH 6.80, and 1200 RPM at 1000 ms. The field names, types, and meanings are listed in the table above.
+### Actuator state
 
-There is no header row, timestamp/date, or unit text in the payload. All sensor values arrive together on this topic; the current gateway sketch has no separate live temperature, pH, or RPM topics.
+Topic: `bioreactor/actuators/state`
 
-## Timing and Validation
-
-- The gateway publishes once per successfully parsed input line from the sensor board over `Serial2`. There is no fixed live publishing interval.
-- Live sensor messages use QoS 0 and are not retained. A new subscriber waits for the next reading, and messages can be lost during disconnection. Resubscribe after reconnecting.
-- Expected ranges:
-  - Temperature: 18-30 degrees Celsius
-  - pH: 3.0-7.5
-  - RPM: 500-1500
-- Out-of-range readings are still published in the same format, with no validity flag. Validate them in the receiving application.
-- The elapsed timer starts in setup before the Wi-Fi/MQTT connection, resets on restart, and wraps after approximately 49.7 days. It is not a wall-clock time.
-
-## Gateway Status
-
-Subscribe to `bioreactor/status`.
-
-The plain-text payload is `online` or `offline`. Status is retained, so a new subscriber can immediately receive the last status. The gateway publishes `online` after connecting; `offline` is the broker's last-will message after it detects an unexpected disconnect.
-
-## Receiving Example
-
-With the Mosquitto client tools installed, run:
-
-```sh
-mosquitto_sub -h <HOST_IP> -p 1883 -u <MQTT_USERNAME> -P '<MQTT_PASSWORD>' -v \
-  -t 'bioreactor/sensors/data' \
-  -t 'bioreactor/status'
+```json
+{
+  "heater_on": 0,
+  "motor_pwm": 310,
+  "base_on": 0,
+  "acid_on": 0,
+  "elapsed_ms": 1234
+}
 ```
 
-The `-v` option prints the topic followed by its payload:
+The `*_on` values are `0` or `1`; `motor_pwm` is an integer from 0 to 1023. These are commanded output states, not measured current, heat, or fluid flow.
+
+Both telemetry topics use QoS 0 and are not retained. The gateway publishes one sensor object and one actuator object for each valid controller line; the two messages can be lost independently.
+
+`elapsed_ms` is milliseconds since networker startup; it resets on restart and wraps after about 49.7 days. It is not wall-clock time.
+
+### Plain-text MQTT topics
+
+Not every MQTT topic carries JSON. `bioreactor/status` carries plain-text `online` or `offline`; it is retained, and `offline` is the gateway's last-will value. This reports gateway connectivity, not controller or actuator health.
+
+`bioreactor/controller/result` carries plain-text results such as `gateway: rejected`, `gateway: UART busy`, `controller: ok`, and `controller: rejected`. It uses QoS 0 and is not retained.
+
+## Commands
+
+Publish non-retained messages to:
+
+| Topic | Payload | Accepted range/action |
+| --- | --- | --- |
+| `bioreactor/commands/setpoint/temp` | Numeric value, e.g. `30`; `temp 30` is also accepted | 25–35 °C |
+| `bioreactor/commands/setpoint/ph` | Numeric value, e.g. `7.0`; `ph 7.0` is also accepted | pH 6–8 |
+| `bioreactor/commands/setpoint/rpm` | Numeric value, e.g. `500`; `rpm 500` is also accepted | 250–1000 RPM, or `0` to stop stirring |
+| `bioreactor/commands/control/stop` | `stop` | Stops all actuators |
+
+The gateway converts accepted commands to newline-terminated UART commands. Full commands such as `temp 30`, `ph 7`, and `rpm 500` are also accepted on other live `bioreactor/commands/...` topics. Invalid, oversized, binary, or newline-containing payloads are rejected. Do not retain commands; a retained command could be replayed after reconnect.
+
+Results on `bioreactor/controller/result` include `gateway: rejected`, `gateway: UART busy`, `controller: ok`, and `controller: rejected`. Results are not correlated to requests by an ID; send one command at a time if associating a result matters. A missing result means the outcome is unconfirmed.
+
+Mock commands use `bioreactor/mock/broker-to-esp32/commands/#`. The networker logs them over USB and never forwards them to controller actuators.
+
+## Mock sensor data
+
+`bioreactor/mock/esp32-to-broker/sensors/data` uses the same four-field JSON sensor schema as the live topic. The mock publishers send QoS 1, non-retained messages about every 500 ms with simulated `elapsed_ms`.
+
+- `./networker/scripts/mock.sh` publishes mock sensor data and mock commands using local networker credentials.
+- `./scripts/mqtt/mock.sh` publishes mock sensor data only, using `MQTT_BROKER`, `MQTT_USERNAME`, and `MQTT_PASSWORD` from the shell environment. `MQTT_BROKER` is required.
+
+## Internal UART format (not MQTT)
+
+The two Arduino Nano ESP32 boards use 115200 baud, 8N1, 3.3 V UART. Connect controller D1 TX to networker D0 RX, networker D1 TX to controller D0 RX, and connect ground.
+
+The controller sends one newline-terminated CSV line per second over this serial link:
 
 ```text
-bioreactor/sensors/data {"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":1000}
-bioreactor/status online
+temp_c,ph,rpm,heater_on,motor_pwm,base_on,acid_on
+30.10,7.02,500,0,310,0,0
 ```
 
-## Mock Data for Testing
+The networker requires exactly seven fields. A controller sensor value of `nan` is converted to JSON `null` in the MQTT sensor object. Malformed or oversized UART lines are discarded.
 
-Subscribe to `bioreactor/mock/esp32-to-broker/sensors/data`. The payload uses the same four JSON key-value pairs as live sensor data. Mock messages use QoS 1 (unlike live QoS 0) and are not retained.
+## Compatibility notes
 
-Run `./scripts/mqtt/mock.sh` from the project directory to generate mock readings about every 500 ms. The mock timer starts at 0 and increments by 500 per cycle; it is simulated, not measured elapsed time.
+- The Python MQTT receiver accepts only finite numeric `temp` and `ph` values. It currently rejects JSON `null`, which the gateway emits when a controller sensor reports `nan`. The receiver is therefore not compatible with those fault samples yet.
+- The receiver's warning ranges (temperature 18–30 °C, pH 3.0–7.5, RPM 500–1500) are not the controller's command limits (25–35 °C, pH 6–8, RPM 250–1000 or 0). Receiver range checks warn but do not discard readings.
+- The dashboard expects WebSocket fields `timestamp`, `temperature`, `ph`, and `stirringSpeed`; it does not subscribe to MQTT. No MQTT-to-dashboard adapter is implemented.
 
-Set `MQTT_BROKER`, `MQTT_PORT`, `MQTT_USERNAME`, and `MQTT_PASSWORD` in the environment before running the mock publisher. `MQTT_BROKER` is required; the script does not use a built-in broker address.
-
-```sh
-mosquitto_sub -h <HOST_IP> -p 1883 -u <MQTT_USERNAME> -P '<MQTT_PASSWORD>' -v \
-  -t 'bioreactor/mock/esp32-to-broker/sensors/data'
-```
-
-The mock topic is separate from live data. To receive sensor readings, subscribe to the sensor topics above. `bioreactor/commands/#` carries commands sent to the gateway, not sensor readings.
-
-## Sources
-
-- `Bioreactor.ino`
-- `mosquitto.conf`
-- `scripts/mqtt/mock.sh`
+See the [networker guide](networker.md), [broker connection guide](connecting.md), and [backend guide](backend.md) for setup details.

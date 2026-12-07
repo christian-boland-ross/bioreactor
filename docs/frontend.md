@@ -1,6 +1,6 @@
 # Frontend
 
-The dashboard is a React and TypeScript application built with Vite. It displays sensor packets received over WebSocket. Setpoint controls currently simulate accepted or rejected responses locally; they do not send commands to the backend.
+The dashboard is a React and TypeScript application built with Vite. It displays sensor packets received over WebSocket. Setpoint controls currently simulate accepted or rejected responses locally; they do not send commands to the backend or MQTT gateway.
 
 ## Setup and development
 
@@ -13,7 +13,7 @@ npm run dev
 
 Open the URL printed by Vite, normally <http://localhost:5173>.
 
-The dashboard connects to `ws://localhost:8000/ws` by default. Override this with the Vite environment variable `VITE_WEBSOCKET_URL`.
+The dashboard connects to `ws://localhost:8000/ws` by default. Override this with the Vite environment variable `VITE_WEBSOCKET_URL`. The default server sends synthetic readings; the dashboard is not yet wired to MQTT.
 
 To connect to a demo server on another computer on your local network, start the dashboard with that computer's IP address:
 
@@ -53,3 +53,5 @@ The dashboard expects one JSON sensor packet at a time:
   "stirringSpeed": 145
 }
 ```
+
+This browser-facing WebSocket schema is distinct from the MQTT sensor schema in the [protocol reference](MQTT_REFERENCE.md). A data adapter is still needed before the MQTT telemetry can feed this dashboard.

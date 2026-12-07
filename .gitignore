@@ -35,3 +35,8 @@ dist-ssr
 
 build/
 BUILD/
+
+# Networker-local credentials and broker state
+/networker/creds.h
+/networker/mosquitto.passwd
+/networker/mosquitto.conf

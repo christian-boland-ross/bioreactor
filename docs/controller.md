@@ -1,6 +1,6 @@
-# Local controller — Arduino Nano ESP32
+# Controller — Arduino Nano ESP32
 
-`controller.ino` is the central program: setup calls each module's `begin()`, and the loop reads commands, updates stirring/temperature/pH, then reports readings. Each subsystem owns its pins, timing and feedback loop. UART code lives in `interface.cpp`. All subsystem files stay directly in `subsystems/`.
+`controller/controller.ino` is the central program: setup calls each module's `begin()`, and the loop reads commands, updates stirring/temperature/pH, then reports readings. Each subsystem owns its pins, timing and feedback loop. UART code lives in `controller/interface.cpp`; subsystem source files stay directly in `controller/subsystems/`.
 
 ## Build
 
@@ -43,7 +43,7 @@ stop
 
 Valid setpoints enable that subsystem. `rpm 0` stops only stirring; `stop` immediately stops all actuators. Accepted/rejected commands reply `# ok` / `# rejected`. Invalid UART commands leave existing setpoints unchanged; oversized lines are discarded through the next newline.
 
-The gateway accepts numeric MQTT payloads on `bioreactor/commands/setpoint/temp`, `/ph` and `/rpm`, adding the command name before sending to the controller. Full commands such as `temp 30` remain supported. Publish `stop` on `bioreactor/commands/control/stop` to switch all actuators off. Results appear on `bioreactor/controller/result`; mock topics remain log-only.
+The gateway accepts numeric MQTT payloads on `bioreactor/commands/setpoint/temp`, `/ph` and `/rpm`, adding the command name before sending to the controller. Full commands such as `temp 30` remain supported. Publish `stop` on `bioreactor/commands/control/stop` to switch all actuators off. Results appear on `bioreactor/controller/result`; mock topics remain log-only. See the [MQTT and UART protocol reference](MQTT_REFERENCE.md).
 
 | Setpoint | Accepted range | Reason |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ Once per second, the controller sends a CSV line:
 temp_c,ph,rpm,heater_on,motor_pwm,base_on,acid_on
 ```
 
-For example, `30.10,7.02,500,0,310,0,0`. Boolean states use 0/1; motor PWM is 0–1023. Unavailable/invalid sensor readings are `nan`. These are commanded actuator states, not proof of current flow. The gateway publishes sensor readings on `bioreactor/sensors/data`, actuator states on `bioreactor/actuators/state`, and replies on `bioreactor/controller/result`. See `networker/MQTT_REFERENCE.txt` for field order.
+For example, `30.10,7.02,500,0,310,0,0`. Boolean states use 0/1; motor PWM is 0–1023. Unavailable/invalid sensor readings are `nan`. These are commanded actuator states, not proof of current flow. The gateway publishes sensor readings on `bioreactor/sensors/data`, actuator states on `bioreactor/actuators/state`, and replies on `bioreactor/controller/result`.
 
 ## Subsystem methods
 

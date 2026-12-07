@@ -1,13 +1,5 @@
 # Known gaps and next steps
 
-## Data integration
-
-- [x] Connect the MQTT receiver or gateway feed to the dashboard WebSocket server.
-- [x] Map MQTT sensor fields to the dashboard packet schema; use backend UTC receive time because `elapsed_ms` is uptime, not wall-clock time.
-- [x] Represent unavailable temperature/pH readings as `null`; show them as unavailable and chart gaps.
-- [x] Document that receiver warning ranges are diagnostics, while controller setpoint ranges are command-acceptance limits; neither is a shared operating limit.
-- [x] Define stale-data behavior and gateway-status reporting. The dashboard distinguishes WebSocket connectivity, gateway MQTT connectivity, and sensor-data freshness; actuator operating state is not yet reported.
-
 ## Setpoint integration
 
 - [ ] Replace simulated frontend setpoint acceptance with requests to a backend service.

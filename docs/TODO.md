@@ -6,7 +6,7 @@
 - [x] Map MQTT sensor fields to the dashboard packet schema; use backend UTC receive time because `elapsed_ms` is uptime, not wall-clock time.
 - [x] Represent unavailable temperature/pH readings as `null`; show them as unavailable and chart gaps.
 - [x] Document that receiver warning ranges are diagnostics, while controller setpoint ranges are command-acceptance limits; neither is a shared operating limit.
-- [ ] Define stale-data behavior and operating-state reporting. The backend logs gateway status but does not forward it; the dashboard connection indicator currently reflects WebSocket state only.
+- [x] Define stale-data behavior and gateway-status reporting. The dashboard distinguishes WebSocket connectivity, gateway MQTT connectivity, and sensor-data freshness; actuator operating state is not yet reported.
 
 ## Setpoint integration
 

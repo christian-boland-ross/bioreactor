@@ -4,7 +4,13 @@ import useSensorData from './hooks/useSensorData'
 import useSetpoints from './hooks/useSetpoints'
 
 function App() {
-  const { packets, latestPacket, connection} = useSensorData()
+  const {
+    packets,
+    latestPacket,
+    connection,
+    gatewayStatus,
+    sensorFreshness,
+  } = useSensorData()
   const {
     confirmedSetpoints,
     requests,
@@ -13,7 +19,11 @@ function App() {
 
   if (!latestPacket) {
     return (
-      <DashboardLayout connection={connection}>
+      <DashboardLayout
+        connection={connection}
+        gatewayStatus={gatewayStatus}
+        sensorFreshness={sensorFreshness}
+      >
         <div className="text-white">
           Waiting for sensor data...
         </div>
@@ -22,7 +32,11 @@ function App() {
   }
   
   return (
-    <DashboardLayout connection={connection}>
+    <DashboardLayout
+      connection={connection}
+      gatewayStatus={gatewayStatus}
+      sensorFreshness={sensorFreshness}
+    >
       <div className="w-[80%] mx-auto">
         <h2 className="text-2xl font-semibold text-white">
           Bioreactor Overview
@@ -31,6 +45,16 @@ function App() {
         <p className="mt-2 text-gray-400">
           Monitor and control bioreactor operating parameters.
         </p>
+
+        {sensorFreshness === 'stale' && (
+          <p
+            className="mt-4 rounded border border-yellow-700 bg-yellow-950 px-4 py-3 text-yellow-200"
+            role="status"
+          >
+            Sensor data is stale. Displaying the last received readings; no new
+            data has arrived for 5 seconds.
+          </p>
+        )}
 
         <div className="mt-8 space-y-8">
           <MetricPanel

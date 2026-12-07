@@ -109,6 +109,20 @@ class MqttPayloadTests(unittest.TestCase):
             self.assertEqual(client.gateway_status, "offline")
             print_message.assert_called_once_with("Gateway status: offline (retained)")
 
+    def test_broker_disconnect_marks_gateway_status_unknown(self):
+        callback = Mock()
+        with patch.object(client, "gateway_status", "online"), patch("builtins.print"):
+            client.on_disconnect(
+                None,
+                client.MqttCallbacks(gateway_status=callback),
+                None,
+                "connection lost",
+                None,
+            )
+
+        self.assertIsNone(client.gateway_status)
+        callback.assert_called_once_with("unknown")
+
     def test_parses_only_documented_gateway_statuses(self):
         self.assertEqual(client.parse_status_payload(b"online"), "online")
         self.assertEqual(client.parse_status_payload(b"offline"), "offline")

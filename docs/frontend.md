@@ -15,7 +15,7 @@ Open the URL printed by Vite, normally <http://localhost:5173>.
 
 The dashboard connects to `ws://localhost:8000/ws` by default. Override this with the Vite environment variable `VITE_WEBSOCKET_URL`. Without a live broker configuration, `./run.sh` starts Mosquitto in local-only mode if no broker is listening on localhost, or reuses the existing listener, and starts a mock sensor publisher. For live readings, configure `MQTT_BROKER` in `backend/.env` before starting the backend. Missing temperature or pH values are shown as `--` and leave gaps in the corresponding chart.
 
-The header's connection indicator reflects whether the browser's WebSocket is open; it does not confirm that the MQTT gateway is online or that fresh sensor data is arriving. The backend currently logs gateway status but does not forward it to the dashboard.
+The header reports three independent states: the browser's WebSocket connection, the gateway's MQTT connection status, and sensor-data freshness. Gateway status is `unknown` until the backend receives the retained status topic, and returns to `unknown` if the backend loses its MQTT connection or the dashboard WebSocket closes. It describes gateway connectivity, not controller or actuator health. Sensor data becomes stale after five seconds without a sensor packet, based on the browser's local receipt time; the last readings remain visible with a stale-data warning. Before the first reading, freshness is shown as waiting. Actuator operating state is not yet reported.
 
 To connect to a demo server on another computer on your local network, start the dashboard with that computer's IP address:
 
@@ -57,3 +57,14 @@ The dashboard expects one JSON sensor packet at a time:
 ```
 
 This browser-facing WebSocket schema is distinct from the MQTT sensor schema in the [protocol reference](MQTT_REFERENCE.md). The backend maps the MQTT fields to this schema and uses its UTC receive time for `timestamp`, because MQTT `elapsed_ms` is uptime rather than wall-clock time. `temperature` and `ph` may be JSON `null` when the gateway reports a faulty or unavailable sensor.
+
+The backend may also send a gateway-status event, which is not a sensor reading:
+
+```json
+{
+  "type": "gateway_status",
+  "status": "online"
+}
+```
+
+`status` is `online`, `offline`, or `unknown`. A new WebSocket client receives the backend's current status immediately. Status events do not update sensor readings or their freshness timer.

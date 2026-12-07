@@ -50,7 +50,7 @@ The bridge maps `temp` to `temperature`, `ph` to `ph`, and `rpm` to `stirringSpe
 
 The receiver warns, but does not reject readings, outside its diagnostic ranges: temperature 18–30 °C, pH 3.0–7.5, and RPM 500–1500. These are not controller setpoint limits: firmware accepts temperature 25–35 °C, pH 6–8, and RPM 250–1000 (or 0 to stop). They describe different checks and must not be presented as one operating range; see the [protocol reference](MQTT_REFERENCE.md).
 
-The backend logs the retained gateway `online`/`offline` status but does not send it to the dashboard. The dashboard's connection indicator reports WebSocket connectivity, not gateway or actuator health. The backend also does not currently subscribe to actuator-state telemetry.
+The backend forwards the retained gateway `online`/`offline` status to dashboards as a separate WebSocket status event; `unknown` means no status has been received or the backend has lost its MQTT broker connection. This reports gateway MQTT connectivity only, not controller or actuator health. The WebSocket connection and sensor freshness are reported separately, and actuator-state telemetry is not currently forwarded.
 
 To let another device on your local network connect, set `BIOREACTOR_HOST=0.0.0.0` before starting the server (or `./run.sh`). This listens on all network interfaces; only do this on a trusted network, and allow inbound TCP port 8000 in the host's firewall if needed. The WebSocket endpoint has no authentication.
 

@@ -1,5 +1,8 @@
 from datetime import datetime, timezone
-from typing import TypedDict
+from typing import Literal, TypedDict
+
+
+GatewayStatus = Literal["online", "offline", "unknown"]
 
 
 class DashboardSensorPacket(TypedDict):
@@ -7,6 +10,14 @@ class DashboardSensorPacket(TypedDict):
     temperature: float | None
     ph: float | None
     stirringSpeed: int
+
+
+class DashboardGatewayStatusPacket(TypedDict):
+    type: Literal["gateway_status"]
+    status: GatewayStatus
+
+
+DashboardMessage = DashboardSensorPacket | DashboardGatewayStatusPacket
 
 
 def create_dashboard_packet(
@@ -20,3 +31,7 @@ def create_dashboard_packet(
         "ph": ph,
         "stirringSpeed": stirring_speed,
     }
+
+
+def create_gateway_status_packet(status: GatewayStatus) -> DashboardGatewayStatusPacket:
+    return {"type": "gateway_status", "status": status}

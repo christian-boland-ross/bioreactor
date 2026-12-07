@@ -26,6 +26,7 @@ class WebSocketBridgeTests(unittest.IsolatedAsyncioTestCase):
                 clear=True,
             ),
             patch.object(mqtt_client.data_logger, "log_reading"),
+            patch.object(websocket_server, "current_gateway_status", "unknown"),
             patch("builtins.print"),
         ):
             async with serve(
@@ -35,7 +36,11 @@ class WebSocketBridgeTests(unittest.IsolatedAsyncioTestCase):
             ) as server:
                 port = server.sockets[0].getsockname()[1]
                 async with connect(f"ws://127.0.0.1:{port}/ws") as dashboard:
-                    await asyncio.sleep(0)
+                    initial_status = json.loads(await asyncio.wait_for(dashboard.recv(), 1))
+                    self.assertEqual(
+                        initial_status,
+                        {"type": "gateway_status", "status": "unknown"},
+                    )
                     callback = websocket_server.create_sensor_callback(
                         asyncio.get_running_loop()
                     )
@@ -55,6 +60,45 @@ class WebSocketBridgeTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(packet["temperature"])
         self.assertEqual(packet["ph"], 6.8)
         self.assertEqual(packet["stirringSpeed"], 1200)
+
+    async def test_mqtt_gateway_status_reaches_dashboard_client(self):
+        message = SimpleNamespace(
+            topic=config.MQTT_STATUS_TOPIC,
+            payload=b"offline",
+            retain=True,
+        )
+
+        with (
+            patch.object(websocket_server, "current_gateway_status", "online"),
+            patch("builtins.print"),
+        ):
+            async with serve(
+                websocket_server.handle_connection,
+                "127.0.0.1",
+                0,
+            ) as server:
+                port = server.sockets[0].getsockname()[1]
+                async with connect(f"ws://127.0.0.1:{port}/ws") as dashboard:
+                    initial_status = json.loads(await asyncio.wait_for(dashboard.recv(), 1))
+                    self.assertEqual(initial_status["status"], "online")
+
+                    callbacks = mqtt_client.MqttCallbacks(
+                        gateway_status=websocket_server.create_gateway_status_callback(
+                            asyncio.get_running_loop()
+                        )
+                    )
+                    await asyncio.to_thread(
+                        mqtt_client.on_message,
+                        None,
+                        callbacks,
+                        message,
+                    )
+                    status = json.loads(await asyncio.wait_for(dashboard.recv(), 1))
+
+        self.assertEqual(
+            status,
+            {"type": "gateway_status", "status": "offline"},
+        )
 
 
 if __name__ == "__main__":

@@ -6,6 +6,15 @@ export interface SensorPacket {
   stirringSpeed: number
 }
 
+export type GatewayStatus = 'online' | 'offline' | 'unknown'
+
+export interface GatewayStatusPacket {
+  type: 'gateway_status'
+  status: GatewayStatus
+}
+
+export type SensorFreshness = 'waiting' | 'fresh' | 'stale'
+
 // A setpoint for a particular operating parameter
 export interface Setpoint {
   value: number

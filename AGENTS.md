@@ -15,7 +15,7 @@
 - Dashboard WebSocket packets use a separate schema; the backend maps MQTT sensor readings to it.
 - The receiver accepts `null` temperature/pH values and forwards them as unavailable readings.
 - Receiver warning ranges are diagnostic only and retain out-of-range readings; they are not controller command limits or safe operating limits.
-- The dashboard's connection indicator reflects its WebSocket connection, not gateway or actuator health. Gateway status is currently logged by the backend but is not forwarded to the dashboard.
+- The dashboard reports WebSocket connectivity, gateway MQTT status, and sensor-data freshness separately. Gateway status does not indicate controller or actuator health; actuator-state telemetry is not currently forwarded. Sensor data is stale after five seconds without a packet.
 - Dashboard setpoint controls are frontend simulations; do not describe them as live actuator controls.
 
 ## Firmware layout constraints

@@ -1,9 +1,28 @@
 import { useEffect, useState } from 'react'
 
-import type { SensorPacket } from '../types/bioreactor'
+import type {
+  GatewayStatus,
+  GatewayStatusPacket,
+  SensorFreshness,
+  SensorPacket,
+} from '../types/bioreactor'
 import { createWebSocket } from '../services/websocketClient'
+import useSensorFreshness from './useSensorFreshness'
 
 type ConnectionStatus = 'connected' | 'disconnected' | 'connecting'
+
+function isGatewayStatusPacket(data: unknown): data is GatewayStatusPacket {
+  if (typeof data !== 'object' || data === null) return false
+
+  const packet = data as Record<string, unknown>
+
+  return (
+    packet.type === 'gateway_status' &&
+    (packet.status === 'online' ||
+      packet.status === 'offline' ||
+      packet.status === 'unknown')
+  )
+}
 
 function isFiniteNumberOrNull(value: unknown): value is number | null {
   return value === null || (
@@ -28,8 +47,11 @@ function isSensorPacket(data: unknown): data is SensorPacket {
 function useSensorData() {
   const [packets, setPackets] = useState<SensorPacket[]>([])
   const [latestPacket, setLatestPacket] = useState<SensorPacket | null>(null)
+  const [gatewayStatus, setGatewayStatus] = useState<GatewayStatus>('unknown')
+  const [lastReceivedAt, setLastReceivedAt] = useState<number | null>(null)
   const [connection, setConnection] =
     useState<ConnectionStatus>('connecting')
+  const sensorFreshness: SensorFreshness = useSensorFreshness(lastReceivedAt)
 
   useEffect(() => {
     let socket: WebSocket | null = null
@@ -53,12 +75,18 @@ function useSensorData() {
         try {
           const data: unknown = JSON.parse(event.data)
 
+          if (isGatewayStatusPacket(data)) {
+            setGatewayStatus(data.status)
+            return
+          }
+
           if (!isSensorPacket(data)) {
             console.error('Received invalid sensor packet:', data)
             return
           }
 
           setLatestPacket(data)
+          setLastReceivedAt(performance.now())
 
           setPackets((previous) =>
             [...previous, data].slice(-50)
@@ -70,6 +98,7 @@ function useSensorData() {
 
       function handleClose() {
         setConnection('disconnected')
+        setGatewayStatus('unknown')
         if (disposed) return
 
         const delay = Math.min(1000 * 2 ** reconnectAttempt, 10000)
@@ -109,6 +138,8 @@ function useSensorData() {
     packets,
     latestPacket,
     connection,
+    gatewayStatus,
+    sensorFreshness,
   }
 }
 

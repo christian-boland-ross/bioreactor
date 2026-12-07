@@ -11,7 +11,8 @@ import math
 import signal
 import time
 from collections.abc import Callable
-from typing import TypedDict
+from dataclasses import dataclass
+from typing import Literal, TypedDict
 
 import paho.mqtt.client as mqtt
 
@@ -25,6 +26,22 @@ class SensorValues(TypedDict):
 
 
 SensorCallback = Callable[[SensorValues, int], None]
+GatewayStatus = Literal["online", "offline", "unknown"]
+GatewayStatusCallback = Callable[[GatewayStatus], None]
+
+
+@dataclass(frozen=True)
+class MqttCallbacks:
+    sensor_reading: SensorCallback | None = None
+    gateway_status: GatewayStatusCallback | None = None
+
+
+def _get_callbacks(userdata) -> MqttCallbacks:
+    if isinstance(userdata, MqttCallbacks):
+        return userdata
+    if callable(userdata):
+        return MqttCallbacks(sensor_reading=userdata)
+    return MqttCallbacks()
 
 
 # ---------- In-memory storage ----------
@@ -42,7 +59,7 @@ MQTT_SUBSCRIPTIONS = [
     (config.MQTT_STATUS_TOPIC, 1),
     (config.MQTT_MOCK_TOPIC, 1),
 ]
-gateway_status: str | None = None
+gateway_status: Literal["online", "offline"] | None = None
 
 # One list of readings per sensor, e.g. sensor_data["ph"] is a list of
 # {"elapsed_ms": ..., "value": ...} dictionaries, oldest first.
@@ -130,7 +147,7 @@ def parse_sensor_payload(payload_bytes: bytes) -> tuple[SensorValues, int]:
     return {"temp": temperature, "ph": ph, "rpm": rpm}, elapsed_ms
 
 
-def parse_status_payload(payload_bytes: bytes) -> str:
+def parse_status_payload(payload_bytes: bytes) -> Literal["online", "offline"]:
     try:
         status = payload_bytes.decode("utf-8").strip()
     except UnicodeDecodeError as error:
@@ -175,6 +192,12 @@ def on_connect(client, userdata, flags, reason_code, properties):
 def on_disconnect(client, userdata, disconnect_flags, reason_code, properties):
     """Runs when the connection to the broker is lost or closed."""
 
+    global gateway_status
+    gateway_status = None
+    callbacks = _get_callbacks(userdata)
+    if callbacks.gateway_status:
+        callbacks.gateway_status("unknown")
+
     print(f"Disconnected from broker ({reason_code}). Will retry automatically.")
 
 
@@ -182,6 +205,7 @@ def on_message(client, userdata, msg):
     """Runs every time a message arrives on a subscribed topic."""
 
     global gateway_status
+    callbacks = _get_callbacks(userdata)
 
     if msg.topic == config.MQTT_STATUS_TOPIC:
         try:
@@ -191,6 +215,8 @@ def on_message(client, userdata, msg):
             return
 
         gateway_status = status
+        if callbacks.gateway_status:
+            callbacks.gateway_status(status)
         retained = " (retained)" if msg.retain else ""
         print(f"Gateway status: {status}{retained}")
         return
@@ -215,8 +241,8 @@ def on_message(client, userdata, msg):
         store_reading(sensor_type, record)
         data_logger.log_reading(sensor_type, record)
 
-    if callable(userdata):
-        userdata(values, elapsed_ms)
+    if callbacks.sensor_reading:
+        callbacks.sensor_reading(values, elapsed_ms)
 
     print(
         f"[{msg.topic}] elapsed_ms={elapsed_ms}, "
@@ -251,11 +277,14 @@ client = create_client()
 
 
 # ---------- Start / stop ----------
-def start(on_sensor_reading: SensorCallback | None = None) -> None:
+def start(
+    on_sensor_reading: SensorCallback | None = None,
+    on_gateway_status: GatewayStatusCallback | None = None,
+) -> None:
     """Connects to the broker and receives messages in a background thread."""
 
     config.validate_mqtt_config()
-    client.user_data_set(on_sensor_reading)
+    client.user_data_set(MqttCallbacks(on_sensor_reading, on_gateway_status))
 
     # connect_async() does not fail if the broker is down right now.
     # The background thread keeps retrying until it succeeds.

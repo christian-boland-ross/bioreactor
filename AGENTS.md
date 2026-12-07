@@ -14,13 +14,21 @@
 - Controller-to-networker UART telemetry is CSV; networker MQTT telemetry is JSON.
 - Dashboard WebSocket packets use a separate schema; the backend maps MQTT sensor readings to it.
 - The receiver accepts `null` temperature/pH values and forwards them as unavailable readings.
-- Do not conflate receiver warning ranges with controller command limits.
+- Receiver warning ranges are diagnostic only and retain out-of-range readings; they are not controller command limits or safe operating limits.
+- The dashboard's connection indicator reflects its WebSocket connection, not gateway or actuator health. Gateway status is currently logged by the backend but is not forwarded to the dashboard.
+- Dashboard setpoint controls are frontend simulations; do not describe them as live actuator controls.
+
+## Firmware layout constraints
+
+- `controller/` and `networker/` are Arduino sketch directories. Keep each `.ino` at its sketch root unless the Makefile/build commands are updated with the move.
+- `controller/controller.ino` explicitly includes the subsystem `.cpp` files because Arduino CLI does not compile that subfolder automatically. Update those includes if firmware source files move.
+- Shell and Windows MQTT tools are platform-specific entry points over shared local configuration; do not remove one platform's scripts as duplicates of the other.
 
 ## Local configuration and credentials
 
 - `networker/creds.h`, `networker/mosquitto.conf`, and `networker/mosquitto.passwd` are local setup files and must not be committed.
 - Start from the tracked `networker/creds.example.h` and `networker/mosquitto.example.conf` templates. Create the password file once per broker setup; do not generate or overwrite it on every run.
-- `run.sh` creates an ignored `backend/.env` for a loopback-only mock-data demo when no live broker configuration exists. Do not overwrite existing local configuration files.
+- `run.sh` uses an ignored `backend/.env` for mock-data demo mode when no live broker configuration exists. If it must start Mosquitto, that broker uses built-in local-only mode; if a broker is already listening on localhost, the launcher reuses it without changing its binding or authentication. Do not overwrite existing local configuration files.
 - Keep real Wi-Fi/MQTT credentials out of source, docs, logs, and examples. Update `.gitignore` if new local credential paths are added.
 
 ## Validation

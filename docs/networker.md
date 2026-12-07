@@ -14,6 +14,8 @@ The gateway uses direct calls internally; there are no transport wrappers or cus
 
 From the repository root, copy `networker/creds.example.h` to `networker/creds.h` and `networker/mosquitto.example.conf` to `networker/mosquitto.conf` once per local setup. Fill in local Wi-Fi and broker settings. Create `networker/mosquitto.passwd` once per broker setup with `mosquitto_passwd`; these files are local-only and ignored by Git.
 
+This network-facing broker setup is separate from the loopback-only broker that `./run.sh` starts when no local broker exists; the physical networker cannot connect to that broker. If `./run.sh` reuses an existing broker, its existing network binding applies.
+
 From the repository root:
 
 ```sh

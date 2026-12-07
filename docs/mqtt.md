@@ -4,7 +4,7 @@ The MQTT receiver follows the [MQTT protocol reference](MQTT_REFERENCE.md). Live
 
 ## Configure the receiver
 
-When `backend/.env` is absent, `./run.sh` creates a loopback-only local demo broker configuration and starts the mock sensor publisher. This requires Mosquitto and `mosquitto_pub` to be installed; it is intended for dashboard development and is not reachable by the physical gateway.
+When no live broker configuration is present, `./run.sh` creates or reuses its ignored local-demo configuration, starts Mosquitto in built-in local-only mode if no broker is listening on localhost, and starts the mock sensor publisher. A generated `backend/.env` keeps the demo mode on subsequent runs. If a broker is already listening, the launcher reuses it without changing its binding or authentication. The newly started demo broker is intended for dashboard development and is not reachable by the physical gateway.
 
 For live telemetry, set the broker values in `backend/.env`:
 
@@ -22,7 +22,7 @@ Then run the receiver from `backend/`:
 python -m bioreactor.mqtt.client
 ```
 
-Sensor values outside the receiver's expected ranges are retained and logged with a warning. The WebSocket server starts this receiver and forwards its readings to the dashboard. Its expected warning ranges differ from the controller's accepted command ranges; see [known gaps](TODO.md).
+Sensor values outside the receiver's diagnostic ranges—temperature 18–30 °C, pH 3.0–7.5, RPM 500–1500—are retained and logged with a warning. They are not controller setpoint limits: firmware accepts temperature 25–35 °C, pH 6–8, and RPM 250–1000 (or 0 to stop). The WebSocket server forwards readings, not gateway status or actuator-state telemetry. See the [protocol reference](MQTT_REFERENCE.md) for the canonical distinction.
 
 ## Publish mock readings
 

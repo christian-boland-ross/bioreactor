@@ -13,7 +13,9 @@ npm run dev
 
 Open the URL printed by Vite, normally <http://localhost:5173>.
 
-The dashboard connects to `ws://localhost:8000/ws` by default. Override this with the Vite environment variable `VITE_WEBSOCKET_URL`. Without `backend/.env`, `./run.sh` starts a loopback broker and mock sensor publisher. For live readings, configure `MQTT_BROKER` in `backend/.env` before starting the backend. Missing temperature or pH values are shown as `--` and leave gaps in the corresponding chart.
+The dashboard connects to `ws://localhost:8000/ws` by default. Override this with the Vite environment variable `VITE_WEBSOCKET_URL`. Without a live broker configuration, `./run.sh` starts Mosquitto in local-only mode if no broker is listening on localhost, or reuses the existing listener, and starts a mock sensor publisher. For live readings, configure `MQTT_BROKER` in `backend/.env` before starting the backend. Missing temperature or pH values are shown as `--` and leave gaps in the corresponding chart.
+
+The header's connection indicator reflects whether the browser's WebSocket is open; it does not confirm that the MQTT gateway is online or that fresh sensor data is arriving. The backend currently logs gateway status but does not forward it to the dashboard.
 
 To connect to a demo server on another computer on your local network, start the dashboard with that computer's IP address:
 

@@ -94,7 +94,7 @@ The networker requires exactly seven fields. A controller sensor value of `nan` 
 ## Compatibility notes
 
 - The Python MQTT receiver accepts finite numeric `temp`/`ph` values or JSON `null` when a sensor is unavailable. Missing values are forwarded to the dashboard as `null` and omitted from the receiver's numeric log.
-- The receiver's warning ranges (temperature 18–30 °C, pH 3.0–7.5, RPM 500–1500) are not the controller's command limits (25–35 °C, pH 6–8, RPM 250–1000 or 0). Receiver range checks warn but do not discard readings.
-- The dashboard server subscribes to MQTT and maps `temp` to `temperature`, `ph` to `ph`, and `rpm` to `stirringSpeed`. The WebSocket `timestamp` is the UTC time the backend receives the MQTT message; `elapsed_ms` remains available for sensor logging but is not a wall-clock timestamp.
+- The receiver's warning ranges (temperature 18–30 °C, pH 3.0–7.5, RPM 500–1500) are diagnostic checks only; values outside them are warned about but retained. They are distinct from the controller's command-acceptance limits (temperature 25–35 °C, pH 6–8, RPM 250–1000 or 0) and neither set is a shared operating limit.
+- The dashboard server subscribes to sensor, status, and mock-sensor topics. It maps `temp` to `temperature`, `ph` to `ph`, and `rpm` to `stirringSpeed`. It logs gateway status but does not forward status or actuator-state telemetry to the dashboard. The dashboard's connection indicator is WebSocket-only. The WebSocket `timestamp` is the UTC time the backend receives the MQTT message; `elapsed_ms` remains available for sensor logging but is not a wall-clock timestamp.
 
 See the [networker guide](networker.md), [broker connection guide](connecting.md), and [backend guide](backend.md) for setup details.

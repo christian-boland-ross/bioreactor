@@ -5,8 +5,8 @@
 - [x] Connect the MQTT receiver or gateway feed to the dashboard WebSocket server.
 - [x] Map MQTT sensor fields to the dashboard packet schema; use backend UTC receive time because `elapsed_ms` is uptime, not wall-clock time.
 - [x] Represent unavailable temperature/pH readings as `null`; show them as unavailable and chart gaps.
-- [ ] Reconcile receiver warning ranges with the controller's accepted setpoint ranges. They describe different things and must not be presented as one shared operating limit.
-- [ ] Define stale-data behavior and operating-state reporting.
+- [x] Document that receiver warning ranges are diagnostics, while controller setpoint ranges are command-acceptance limits; neither is a shared operating limit.
+- [ ] Define stale-data behavior and operating-state reporting. The backend logs gateway status but does not forward it; the dashboard connection indicator currently reflects WebSocket state only.
 
 ## Setpoint integration
 

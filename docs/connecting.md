@@ -2,6 +2,8 @@
 
 The Mosquitto broker runs on one laptop. The networker ESP32 and client devices connect to that laptop over the same trusted local network or phone hotspot. Networks that isolate clients may block device-to-device traffic.
 
+This is a LAN-facing broker setup, separate from the loopback-only broker that `./run.sh` starts when no local broker exists. That newly started demo broker cannot accept connections from the ESP32 or other computers; if the launcher reuses an existing broker, its existing network binding applies.
+
 ## Host setup
 
 1. Install Mosquitto and the Mosquitto client tools. On Ubuntu/Debian:

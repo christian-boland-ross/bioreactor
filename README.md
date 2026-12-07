@@ -25,7 +25,7 @@ Run from the repository root:
 ./run.sh
 ```
 
-Without a live broker configuration, `run.sh` creates an ignored `backend/.env`, starts Mosquitto in its built-in local-only mode, and publishes mock readings. Open <http://localhost:5173>. Press **Ctrl+C** to stop the services.
+Without a live broker configuration, `run.sh` creates or reuses an ignored `backend/.env`, starts or reuses a broker on localhost, and publishes mock readings. Open <http://localhost:5173>. Press **Ctrl+C** to stop the services it started.
 
 ## Hardware firmware
 
@@ -35,6 +35,10 @@ The two Arduino Nano ESP32 boards communicate over 115200-baud, 3.3 V UART:
 - **Networker** connects to Wi-Fi/Mosquitto, publishes telemetry, and forwards validated commands to the controller.
 
 From the repository root, use `make controller` or `make network` to compile the corresponding firmware. Firmware builds require `arduino-cli`, the ESP32 board core, and (for the networker) PubSubClient. See the [controller guide](docs/controller.md) and [networker guide](docs/networker.md) for wiring, setup, and tests.
+
+## Integration status
+
+The sensor telemetry path is implemented in software: controller UART → networker MQTT → Python backend → dashboard WebSocket. The local demo exercises the receiver and dashboard with synthetic MQTT readings; the assembled hardware path still needs in-person verification. Dashboard setpoint controls currently simulate responses in the frontend and do not send commands to the gateway.
 
 ## Documentation
 

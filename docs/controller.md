@@ -53,6 +53,8 @@ The gateway accepts numeric MQTT payloads on `bioreactor/commands/setpoint/temp`
 
 The diagram's 1500 RPM ceiling and pH 3–7 operating range are not enabled: they conflict with the supplied motor limits and pH safety band. Recalibration and agreed safety limits are needed to expand them.
 
+These are firmware setpoint-acceptance limits, not the backend receiver's diagnostic warning ranges. The receiver only warns about out-of-range telemetry and retains it; see the [MQTT reference](MQTT_REFERENCE.md). Do not use either set as a substitute for experimentally validated safe operating limits.
+
 Once per second, the controller sends a CSV line:
 
 ```text

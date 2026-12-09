@@ -1,66 +1,33 @@
 # Bioreactor
 
-Coursework for UCL's *ENGF0001: Engineering Challenges 26-27*. The project combines a two-board bioreactor controller, an MQTT gateway, a Python backend, and a React dashboard.
+The controller reads sensors and runs the heater, stirrer and pumps. The networker sends readings over Wi-Fi to an MQTT broker. The backend passes them to the dashboard.
 
-## Quick start
-
-Install Node.js 20.19+ or 22.12+, Python 3.10+, and Bash. The default local demo also requires Mosquitto and `mosquitto_pub`; on Ubuntu/Debian, install them with:
-
-```bash
-sudo apt update
-sudo apt install mosquitto mosquitto-clients
+```text
+Controller → Networker → MQTT broker → Backend → Dashboard
 ```
 
-The package may start its own broker service on port 1883. `run.sh` reuses a broker already listening on `127.0.0.1:1883`. If that broker requires credentials, either stop it to use the anonymous local demo:
+## Try the dashboard without hardware
 
-```bash
-sudo systemctl stop mosquitto
-```
+Install Python 3.10+, Node.js 20.19+ or 22.12+, Bash, Mosquitto and its client tools. On Ubuntu/Debian, the MQTT packages are `mosquitto mosquitto-clients`.
 
-Or configure the existing broker in `backend/.env`, remove `BIOREACTOR_LOCAL_DEMO=1`, and keep the service running. The [backend guide](docs/backend.md) has more details.
+From the repository root:
 
-Run from the repository root:
-
-```bash
+```sh
 ./run.sh
 ```
 
-Without a live broker configuration, `run.sh` creates or reuses an ignored `backend/.env`, starts or reuses a broker on localhost, and publishes mock readings. Open <http://localhost:5173>. Press **Ctrl+C** to stop the services it started.
+Open <http://localhost:5173>. Press Ctrl+C to stop.
 
-## Hardware firmware
+Without live broker settings, this uses mock readings. If an existing local broker needs a password, configure it using the backend guide below.
 
-The controller is an Arduino Nano ESP32 with headers (ABX00083); the networker also targets Nano ESP32. The two boards communicate over 115200-baud, 3.3 V UART:
+## System guides
 
-- **Controller** reads sensors and drives the actuators.
-- **Networker** connects to Wi-Fi/Mosquitto, publishes telemetry, and forwards validated commands to the controller.
+- [Controller](docs/controller.md): sensor and actuator wiring, firmware and use.
+- [Networker](docs/networker.md): connect the boards and get the gateway online.
+- [MQTT broker](docs/mqtt.md): host or join the shared broker, topics and commands.
+- [Backend](docs/backend.md): connect MQTT readings to the dashboard.
+- [Frontend](docs/frontend.md): run and use the dashboard.
 
-From the repository root, use `make controller` or `make network` to compile the corresponding firmware. Firmware builds require `arduino-cli`, the ESP32 board core, and (for the networker) PubSubClient. See the [controller guide](docs/controller.md) and [networker guide](docs/networker.md) for wiring, setup, and tests.
+Commands in these guides run from the repository root unless stated otherwise. Keep passwords in local configuration files, never in commits.
 
-## Integration status
-
-The sensor telemetry path is implemented in software: controller UART → networker MQTT → Python backend → dashboard WebSocket. The local demo exercises the receiver and dashboard with synthetic MQTT readings; the assembled hardware path still needs in-person verification. Dashboard setpoint controls currently simulate responses in the frontend and do not send commands to the gateway.
-
-## Documentation
-
-- [Contributor quickstart](docs/contributing.md) — branch workflow, architecture, and checks for contributors.
-- [Backend](docs/backend.md) — MQTT-to-WebSocket bridge, receiver, and analysis tools.
-- [Frontend](docs/frontend.md) — dashboard development and WebSocket contract.
-- [MQTT setup](docs/mqtt.md) — broker, receiver, and mock publisher.
-- [Networker setup](docs/networker.md) — gateway firmware and scripts.
-- [Connecting to the broker](docs/connecting.md) — shared-hotspot client instructions.
-- [Controller: how it works](docs/controller.md) — subsystem functions, shared lifecycle and sketch coordination.
-- [Controller usage and connections](docs/controller-wiring.md) — Nano ESP32 pin map, physical wiring, build and commands.
-- [MQTT and UART protocol reference](docs/MQTT_REFERENCE.md) — canonical topics, payloads, and delivery behavior.
-- [Known gaps and next steps](docs/TODO.md).
-
-## Repository layout
-
-```text
-backend/       Python MQTT receiver, analysis, and WebSocket bridge
-controller/    Controller board firmware
-docs/          Project guides and protocol references
-frontend/      React dashboard
-networker/     MQTT gateway firmware and scripts
-scripts/       Repository-level development utilities
-run.sh         Start the dashboard and MQTT-to-WebSocket bridge
-```
+The dashboard controls are simulations. Remaining work: connect them to backend/MQTT commands with identifiable replies and pending/accepted/rejected/unconfirmed states, agree user-facing limits, and verify firmware builds, calibration and the complete hardware path, including missing data, disconnects and rejected commands.

@@ -1,29 +1,53 @@
-# Networker — Arduino Nano ESP32
+# Networker pins — ESP32-DevKitC
 
-`networker/networker.ino` is the entry point. It initializes modules and calls their updates. Firmware sources stay in `networker/`, and Arduino compiles the `.cpp` files normally. Build with `arduino-cli` and the `esp32:esp32:nano_nora` board core; the networker also requires the PubSubClient library.
+Disconnect power before wiring. Signals are 3.3 V. Arrows mean “connect to”.
 
-| Files | Responsibility |
-| --- | --- |
-| `networker.ino` | Setup and loop calls |
-| `gateway.h/.cpp` | Wi-Fi/MQTT, controller UART, message routing and reconnects |
-| `protocol.h/.cpp` | Command validation and JSON telemetry formatting; no IO |
-| `config.h` | Topics, UART pins and connection timing |
-| `creds.h` / `creds.example.h` | Local connection settings and tracked template |
+- **IO26 / GPIO26** → controller **D1 / TX** — receives readings.
+- **IO27 / GPIO27** → controller **D0 / RX** — sends commands.
+- **GND** → controller **GND** — shared ground.
+- **USB** → its own USB power source — powers the networker.
 
-The gateway uses direct calls internally; there are no transport wrappers or custom callback interfaces. Protocol parsing stays separate so it can be checked without hardware. Controller CSV UART framing and MQTT JSON payloads are unchanged, with each value under its own key.
+Use the headers labelled **IO26/IO27**, not RX/TX or D0/D1. Do not join the boards' power rails. The UART link uses 115200 baud.
 
-From the repository root, copy `networker/creds.example.h` to `networker/creds.h` and `networker/mosquitto.example.conf` to `networker/mosquitto.conf` once per local setup. Fill in local Wi-Fi and broker settings. Create `networker/mosquitto.passwd` once per broker setup with `mosquitto_passwd`; these files are local-only and ignored by Git.
+The networker passes controller readings to Wi-Fi/MQTT and sends commands back. Controller USB is not its command interface.
 
-This network-facing broker setup is separate from the loopback-only broker that `./run.sh` starts when no local broker exists; the physical networker cannot connect to that broker. If `./run.sh` reuses an existing broker, its existing network binding applies.
+<details>
+<summary>Wi-Fi, firmware setup and checks</summary>
 
-From the repository root:
+## Set it up
+
+1. Join the same trusted 2.4 GHz Wi-Fi/hotspot as the broker computer. Devices must be allowed to talk to each other.
+2. Copy `networker/creds.example.h` to `networker/creds.h` if it does not already exist.
+3. Fill in `WIFI_SSID`, `WIFI_PASSWORD`, `MQTT_HOST`, `MQTT_USER` and `MQTT_PASSWORD` locally. Use the broker computer's LAN IP, not localhost.
+4. Follow the [MQTT guide](mqtt.md) to start or connect to the broker. Do not commit local credentials.
+
+Install Arduino CLI, the `esp32:esp32` core and PubSubClient. Compile for the DevKitC:
 
 ```sh
-make network
-make upload PORT=/dev/ttyACM0
-python3 networker/test_networker.py
+arduino-cli lib install PubSubClient
+make network FQBN=esp32:esp32:esp32
 ```
 
-The tests compile the modules separately and exercise the full bridge with fake IO. See the [MQTT and UART protocol reference](MQTT_REFERENCE.md) for wiring, commands, payloads and hardware verification limits. Wi-Fi/MQTT credentials live in the local `networker/creds.h`; the MQTT scripts read credentials from that file.
+Find the networker port with `arduino-cli board list`. To upload, use its actual port:
 
-Native Windows scripts live in `networker/scripts/windows/`, including `set-broker-ip.ps1`. They read the same `networker/creds.h` and `networker/mosquitto.conf` as the shell scripts. Retained online status is retried once per second while UART processing continues. See the [broker connection guide](connecting.md) for the shared-hotspot workflow.
+```sh
+make upload FQBN=esp32:esp32:esp32 PORT=/dev/ttyUSB0
+```
+
+Keep the `FQBN` override: the Makefile otherwise defaults to the controller's Nano board. Windows ports look like `COM5`.
+
+## Check it works
+
+```sh
+./networker/scripts/watch.sh
+```
+
+Expect `bioreactor/status online`, then sensor and actuator messages about once per second. Online means the gateway reached MQTT; fresh sensor messages show controller data is arriving.
+
+- No MQTT connection: check Wi-Fi, broker IP, password, firewall port 1883 and hotspot client isolation.
+- Online but no readings: check board power, crossed UART wires and shared ground.
+- Broker IP changed: update `MQTT_HOST` and the broker listener, restart the broker and rebuild/upload the networker.
+
+USB diagnostics: `make monitor PORT=/dev/ttyUSB0`. Software check: `python3 networker/test_networker.py`.
+
+</details>

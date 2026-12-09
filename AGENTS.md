@@ -6,11 +6,11 @@
 - `networker/` contains the Wi-Fi/MQTT gateway firmware and scripts.
 - `backend/` contains the Python MQTT receiver, analysis tools, and MQTT-to-WebSocket bridge.
 - `frontend/` contains the React dashboard.
-- Keep project documentation in `docs/`, using flat filenames such as `docs/backend.md`. The root `README.md` is the project entry point.
+- Keep one short guide per system in `docs/`: controller, networker, MQTT broker, backend and frontend. The root `README.md` is the entry point. Put pin connections first in hardware guides, grouped by subsystem: pin, destination, brief purpose. Keep wiring lists free of implementation details; place setup and detailed checks below in collapsible sections. Do not use tables or separate deep-dive guides.
 
 ## Contracts and current boundaries
 
-- Treat `docs/MQTT_REFERENCE.md` as the canonical MQTT and UART contract. Update it when topics, payloads, limits, or delivery behavior change.
+- Treat `docs/mqtt.md` as the canonical MQTT and UART contract. Update it when topics, payloads, limits, or delivery behavior change.
 - Controller-to-networker UART telemetry is CSV; networker MQTT telemetry is JSON.
 - Dashboard WebSocket packets use a separate schema; the backend maps MQTT sensor readings to it.
 - The receiver accepts `null` temperature/pH values and forwards them as unavailable readings.

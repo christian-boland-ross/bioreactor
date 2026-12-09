@@ -5,7 +5,7 @@ namespace Config {
 
 // Template for local secrets. Copy this file to creds.h and fill in your
 // own values. Keep local changes private when sharing the project. See
-// networker/README.md for setup details.
+// docs/networker.md for setup details.
 
 // Wi-Fi the ESP32 joins (must be the same network as the laptop/broker).
 constexpr char WIFI_SSID[] = "YOUR_WIFI_SSID";

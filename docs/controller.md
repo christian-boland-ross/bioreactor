@@ -1,105 +1,79 @@
-# Controller: how it works
+# Controller pins — Arduino Nano ESP32
 
-The controller runs the stirring motor, heater and pH dosing pumps on one **Arduino Nano ESP32 with headers (ABX00083, ESP32-S3, 3.3 V GPIO)**. `controller/controller.ino` coordinates them; each subsystem owns its hardware, state and control algorithm. For physical connections, building and commands, read [Controller usage and wiring](controller-wiring.md). [MQTT_REFERENCE.md](MQTT_REFERENCE.md) defines the UART/MQTT contract.
+Use the pin labels printed on the board. Disconnect power before wiring. Signals are 3.3 V. Arrows mean “connect to”.
 
-## Files and responsibilities
+## Network interface
 
-| Part | File | Hardware owned | Responsibility |
-| --- | --- | --- | --- |
-| Coordinator | `controller/controller.ino` | No subsystem pins directly | Calls initialization once, then repeatedly services the interface and all three subsystems. |
-| Network interface | `controller/interface.h` / `.cpp` | D0 RX, D1 TX | Parses UART commands, routes setpoints/stops and sends telemetry to the separate gateway. |
-| Stirring subsystem | `controller/subsystems/stirring.h` / `.cpp` | D2 Hall sensor, D10 motor driver | RPM calculation, motor PI control and motor fault stops. |
-| Temperature subsystem | `controller/subsystems/temperature.h` / `.cpp` | A3 thermistor, D4 heater driver | Thermistor conversion, heater hysteresis and sensor fault handling. |
-| pH subsystem | `controller/subsystems/ph.h` / `.cpp` | A0 pH amplifier/divider, D7 base-pump driver, D8 acid-pump driver | pH sampling, calibration, timed dosing, mixing waits and latched faults. |
-| Host checks | `controller/subsystems/test_subsystems.py` | Simulated IO only | Exercises the subsystems and interface using simulated Arduino IO and time. |
-
-The headers expose the public functions. Implementation details and state live in an anonymous namespace inside each subsystem's namespace, so another module cannot accidentally change its target, counters or pins.
-
-## The shared subsystem template
-
-Each subsystem follows the same lifecycle:
-
-| Function | Role |
-| --- | --- |
-| `begin()` | Configure pins, reset state and leave the actuator off. Called once in `setup()`. |
-| `setTarget(value)` | Validate a target and enable control; return whether it was accepted. |
-| `update()` | Read or act when that subsystem's next interval is due, then return promptly. |
-| `stop()` | Turn its actuator off immediately and disable control. |
-| Reading/state getters | Expose readings and commanded output states to the interface without serial IO in the subsystem. |
-
-This is a shared function convention, **not C++ runtime polymorphism**. There is no base class, inheritance, virtual dispatch or array of generic subsystem objects. `Stirring::update()`, `Temperature::update()` and `PH::update()` are explicitly named calls. They play the same lifecycle role, while signatures and extra getters differ where the hardware needs them. Temperature and stirring return `bool` from `begin()` to report PWM setup success; pH returns `void`. If PWM setup fails, that actuator remains off.
-
-`controller.ino` is deliberately small:
-
-```cpp
-void setup() {
-  Stirring::begin();
-  Temperature::begin();
-  PH::begin();
-  Interface::begin();
-}
-
-void loop() {
-  Interface::readCommands();
-  Stirring::update();
-  Temperature::update();
-  PH::update();
-  Interface::report();
-}
-```
-
-All three loops share one CPU. Each `update()` checks `millis()` or `micros()` rather than sleeping with `delay()`. A pH mixing wait therefore does not block heater control or motor feedback. Unsigned elapsed-time subtraction keeps the timers working across clock rollover. Hall edges are captured in an interrupt; ESP32 critical sections protect the timing state shared between the ISR and the main loop.
-
-The sketch explicitly includes each subsystem `.cpp` because Arduino does not automatically compile this arbitrary subfolder. `interface.cpp` is at the sketch root and Arduino compiles it normally. Do not also compile a second copy of the included subsystem sources.
-
-## Stirring
-
-`Stirring::begin()` configures the Hall input with a pull-up, attaches a rising-edge interrupt and leaves motor PWM at zero. `setTarget()` accepts 250–1000 RPM; zero stops the motor. An invalid direct call to `Stirring::setTarget()` stops it, while the UART interface rejects an invalid command before calling it, preserving the previous target.
-
-The Hall calculation assumes **70 rising edges per output-shaft revolution**. The ISR records pulse periods and faults for persistent implausibly fast edges or a gap in an established signal. Every 10 ms, `update()` smooths frequency and converts it to RPM. A PI controller combines the speed error with the original dry-impeller feedforward calibration, limits PWM rise and ramps the startup reference. Stops include Hall loss after the startup grace period, overspeed and failure to make speed progress.
-
-`getRpm()` returns measured speed; `getPwm()` returns the logical 0–1023 motor demand; `getStatus()` returns a stop reason or `nullptr` while controlling. The motor uses 7800 Hz, 10-bit LEDC PWM on D10 (channel 0). The retained tuning still needs verification with the actual driver and impeller load.
+- **D1 / TX** → networker **IO26** — sends readings.
+- **D0 / RX** → networker **IO27** — receives commands.
+- **GND** → networker **GND** — shared ground.
 
 ## Temperature
 
-`Temperature::begin()` configures the thermistor input and heater PWM output, initially off. `setTarget()` accepts 25–35 °C and enables heating control. `update()` samples every 100 ms, calculates NTC resistance from the divider, then uses the beta equation to obtain Celsius.
+- **A3** → junction between the fixed resistor and thermistor — reads temperature.
+- **3V3** → **10 kΩ fixed resistor** → **A3 junction** → **10 kΩ NTC** → **GND**.
+- **D4** → heater driver **control input** — controls heating.
+- **GND** → heater driver **ground**.
 
-The retained thermistor constants are 10 kΩ at 25 °C, a 10 kΩ fixed resistor and beta 4225 K. With ±0.5 °C hysteresis, the heater turns on below `target - 0.5`, off above `target + 0.5`, and retains its state inside that band. “On” is capped PWM, not continuous full power: the heater uses 20 kHz, 10-bit LEDC PWM on D4 (channel 2), capped at 639/1023 duty, nominally about 30 W only for the original 48 W heater at 12 V. Channel 2 uses a different timer from motor channel 0, preventing their different frequencies from interfering.
+## Stirring
 
-An ADC rail reading or nonfinite conversion reports `NAN` and switches heat off. This temperature fault is not latched: a later valid reading can resume heat if control is still enabled. `stop()` disables heating until another valid target. `getTemperature()` and `isHeating()` provide telemetry. Rail detection does not detect every possible thermistor/wiring fault.
+- **D2** → Hall sensor **pulse output** — reads motor speed.
+- **D10** → motor driver **PWM/enable input** — controls motor speed.
+- **GND** → Hall sensor and motor driver **grounds**.
 
 ## pH
 
-`PH::begin()` leaves both pumps off and resets its sampling, fault and dose-budget state. `setTarget()` accepts pH 6–8. Every 20 ms, the sampler takes one ADC reading; after 40 samples it discards the highest and lowest, averages the other 38, applies calibration and smooths the result. One fresh batch therefore takes about 800 ms when the loop runs frequently.
+- **Probe** → matching **pH amplifier** — never directly to the Nano.
+- **A0** → resistor-divider junction — reads pH amplifier voltage.
+- **Amplifier output** → **10 kΩ resistor** → **A0 junction** → **20 kΩ resistor** → **GND**. A0 must stay below 3.3 V; this divider is not safe for an arbitrary 5 V output.
+- **D7** → base-pump driver **control input** — switches the base pump.
+- **D8** → acid-pump driver **control input** — switches the acid pump.
+- **GND** → amplifier and pump driver **grounds**.
 
-The retained calibration is `pH = 3.79 × sensor_output_volts - 0.14`. The input circuit divides the sensor module's output by 1.5; the conversion compensates for that divider. These coefficients must be checked against buffer solutions and the actual module.
+## Before powering actuators
 
-Below `target - 0.1`, control selects the base pump; above `target + 0.1`, it selects the acid pump. Only one pump may run. A dose lasts 1000 ms, followed by 180 seconds of mixing with both pumps off. Interrupting a dose with `stop()` still requires that mixing wait before a subsequent dose.
+Disconnect power while wiring. Nano signals must stay within 0–3.3 V. Check module terminal labels, voltage ratings and polarity against the actual hardware.
 
-Sensor rails, invalid calculated pH, five seconds continuously outside pH 6–8, or attempting to exceed 20 doses on either pump latch control off. A valid target or `stop()` cannot clear a latched fault or reset dose budgets. `PH::begin()` or reboot resets them; investigate the cause before doing so. The 6–8 band is a firmware limit, not an experimentally established safe range for the reactor.
+Power the motor, heater and pumps through suitable drivers and external supplies, never from Nano pins, its 3V3 rail or a breadboard. Join non-isolated supply/driver grounds to Nano GND; keep high-current returns away from sensor wiring. Power the two boards by separate USB cables and do not join their supply rails.
 
-`getPH()` returns the smoothed reading or `NAN`; `isBasePumpOn()` / `isAcidPumpOn()` expose commanded pump state. `getStatus()` returns a stop/fault reason or `nullptr` while controlling. pH faults do not automatically stop the other subsystems.
+A lost network connection does not stop running actuators. Keep a physical way to disconnect actuator power accessible, and enable one actuator at a time under supervision after wiring and calibration checks.
 
-## Command routing and reporting
+<details>
+<summary>Driver requirements and calibration</summary>
 
-The interface reads bounded amounts of UART input each loop, validates complete newline-terminated commands, and dispatches to the relevant `setTarget()`. `stop` calls all three `stop()` methods. Outputs remain off at boot until commanded; temperature and pH sensing still run while their control is stopped.
+- Heater: 3.3 V active-high driver supporting 20 kHz PWM, not a mechanical relay. A bare MOSFET needs a gate resistor and pull-down and must turn fully on at 3.3 V. Fit a hardware thermal cutoff. The duty cap assumes the original 12 V / 48 W heater, not any heater.
+- Temperature: 10 kΩ NTC, beta 4225. Keep the divider resistor order shown above and check against a thermometer.
+- Stirring: driver must accept 3.3 V active-high 7800 Hz PWM and handle starting/stall current. Set extra direction/enable inputs as its datasheet requires. Hall output must be 3.3 V compatible; an open-collector output can use the input pull-up. Verify 70 pulses per output revolution and tuning with the actual motor.
+- pH: A0 must stay at or below 3.3 V including tolerances; the 10 kΩ/20 kΩ divider does not safely cover an arbitrary 0–5 V amplifier output. Calibrate with buffers before dosing. Current divider gain is 1.5, slope 3.79 and offset −0.14; circuit changes require recalibration.
+- Pumps: 3.3 V active-high drivers with pull-downs and motor flyback protection. Label acid/base tubing and check flow using harmless liquid first.
 
-Once per second it sends seven CSV fields: `temp_c,ph,rpm,heater_on,motor_pwm,base_on,acid_on`. Missing sensor readings use `nan`; states are commanded outputs, not measurements of power or flow. Replies are `# ok` and `# rejected`. The link uses `Serial1` on D0 RX / D1 TX; native USB serial is separate and is not the command interface. Exact commands and delivery behavior are in the [protocol reference](MQTT_REFERENCE.md).
+</details>
 
-The networker converts this UART telemetry to MQTT JSON. The backend maps sensor JSON into a separate dashboard WebSocket schema. Dashboard setpoints are currently frontend simulations, and gateway connectivity does not establish controller or actuator health.
+<details>
+<summary>Firmware setup and commands</summary>
 
-## Adding or changing a subsystem
+Install Arduino CLI and the `esp32:esp32` core, then compile:
 
-1. Put its public lifecycle functions and getters in `subsystems/name.h`, and private pins/state/control in `subsystems/name.cpp` inside its own namespace.
-2. Choose unused pins from the [shared wiring map](controller-wiring.md), including any required interrupt/PWM capability. Avoid changing timers used by other modules or Arduino timekeeping.
-3. Include the `.cpp` once in `controller.ino`; add `begin()` in `setup()` and `update()` in `loop()`.
-4. Add command routing, global-stop handling and telemetry integration in `interface.cpp` where needed. A telemetry schema change must also reach the gateway and canonical protocol reference.
-5. Extend the host checks for changed behavior, compile for the Nano ESP32, and update the wiring guide. Keep initialization off, input validation and nonblocking timing.
+```sh
+make controller
+```
 
-This keeps the existing convention without introducing a generic subsystem framework.
+To upload, disconnect actuator power, find the controller port with `arduino-cli board list`, then use its actual port:
 
-## Validation and limits
+```sh
+make upload-controller PORT=/dev/ttyACM0
+```
 
-Run `python3 controller/subsystems/test_subsystems.py` and `make controller` from the repository root. Host tests cover timing/rollover, sensor faults, heater hysteresis, Hall feedback/faults, pump timing/budgets, command parsing and stopping. They simulate IO; board compilation separately checks the installed ESP32 core. The host checks exercise both core 2.x and 3.x LEDC API branches.
+Check sensor readings and confirm outputs are off before connecting actuator power. Send targets through the [MQTT guide](mqtt.md). The controller then regulates each enabled subsystem itself; pH dosing includes a mixing wait between doses. A pH fault needs a reboot to clear.
 
-There is no independent shutdown if the program hangs, and loss of gateway communication does not automatically stop an already enabled subsystem. Physical sensor calibration, pump flow, loaded motor tuning and driver compatibility require bench verification. Do not upload or operate hardware as part of software-only validation.
+- `temp 30`: enable temperature control at 30 °C; accepts 25–35 °C.
+- `rpm 500`: enable stirring at 500 RPM; accepts integer 250–1000 RPM.
+- `rpm 0`: stop stirring.
+- `ph 7.0`: enable pH control; accepts pH 6–8.
+- `stop`: disable all actuators.
+
+These are command limits, not verified safe operating limits. UART commands end with a newline and receive `# ok` or `# rejected`. Readings arrive once per second as CSV; the networker converts them to MQTT JSON.
+
+Software check: `python3 controller/subsystems/test_subsystems.py`. This does not verify physical wiring or calibration.
+
+</details>

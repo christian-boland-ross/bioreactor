@@ -13,14 +13,16 @@ ARDUINO = r'''
 #include <vector>
 #include <utility>
 using byte=uint8_t;
-constexpr int D0=0,D1=1,SERIAL_8N1=0,WIFI_STA=1,WL_CONNECTED=3;
+constexpr int SERIAL_8N1=0,WIFI_STA=1,WL_CONNECTED=3;
 inline uint32_t clockMs=0;
 inline uint32_t millis() { return clockMs; }
 struct FakeSerial {
  std::string input,output;
  int space=128;
  void begin(int) {}
- void begin(int,int,int rx,int tx) { if(rx!=D0 || tx!=D1) __builtin_abort(); }
+ void begin(int baud,int format,int rx,int tx) {
+  if(baud!=115200 || format!=SERIAL_8N1 || rx!=26 || tx!=27) __builtin_abort();
+ }
  int available() { return input.size(); }
  int read() { char c=input.front(); input.erase(0,1); return c; }
  int availableForWrite() { return space; }
@@ -151,6 +153,7 @@ int main() {
 '''
 with tempfile.TemporaryDirectory(prefix="bioreactor-network-") as directory:
     work=Path(directory)
+    (work/"creds.h").write_text((SOURCE/"creds.example.h").read_text())
     for name, contents in (("Arduino.h",ARDUINO),("WiFi.h",WIFI),("PubSubClient.h",MQTT),("test.cpp",TEST)):
         (work/name).write_text(contents)
     subprocess.run(["g++","-std=c++17","-Wall","-Wextra","-Werror","-I",str(work),"-I",str(SOURCE),"-include","Arduino.h",str(work/"test.cpp"),*[str(SOURCE/f"{name}.cpp") for name in ("protocol","gateway")],"-o",str(work/"test")],check=True)

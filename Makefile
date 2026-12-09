@@ -5,7 +5,7 @@ BAUD := 115200
 PORT := /dev/ttyACM0
 
 BUILD := build/networker
-# Network firmware only; run from the project root.
+# Firmware targets; run from the project root.
 SKETCH := networker
 FIRMWARE := $(BUILD)/firmware
 CONTROLLER_BUILD := build/controller

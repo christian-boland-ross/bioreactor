@@ -1,4 +1,4 @@
-// Teammate hysteresis control: 3V3 -> 10k resistor -> A3 -> NTC -> GND.
+// Nano ESP32 (ABX00083) hysteresis control: 3V3 -> 10k resistor -> A3 -> NTC -> GND.
 // D4 drives the heater MOSFET; 12 V heater, common ground with MCU.
 #include <Arduino.h>
 #include <esp_arduino_version.h>

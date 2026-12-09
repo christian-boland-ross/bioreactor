@@ -4,7 +4,8 @@
 
 namespace Config {
 constexpr uint32_t BAUD = 115200;
-constexpr uint8_t UART_RX = D0, UART_TX = D1;
+// DevKitC GPIOs avoid USB UART0 and the module-dependent GPIO16/17 pins.
+constexpr uint8_t UART_RX = 26, UART_TX = 27;
 constexpr uint32_t MQTT_RETRY_MS = 5000;
 constexpr uint16_t SOCKET_TIMEOUT_SECONDS = 1;
 

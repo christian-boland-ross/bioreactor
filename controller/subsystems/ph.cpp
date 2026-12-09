@@ -1,4 +1,5 @@
-// Teammate pH bang-bang control, with incremental sampling and timed pump pulses.
+// Nano ESP32 (ABX00083): A0 pH input, D7 base driver, D8 acid driver (active high).
+// Incremental sampling and timed pump pulses.
 #include <Arduino.h>
 #include "ph.h"
 

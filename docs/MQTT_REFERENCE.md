@@ -80,7 +80,7 @@ Mock commands use `bioreactor/mock/broker-to-esp32/commands/#`. The networker lo
 
 ## Internal UART format (not MQTT)
 
-The two Arduino Nano ESP32 boards use 115200 baud, 8N1, 3.3 V UART. Connect controller D1 TX to networker D0 RX, networker D1 TX to controller D0 RX, and connect ground.
+The two Arduino Nano ESP32 boards use 115200 baud, 8N1, 3.3 V UART. Connect controller D1 TX to networker D0 RX, networker D1 TX to controller D0 RX, and connect ground. Both boards use 3.3 V signals, so no level translator is needed between them. The controller uses `Serial1`; native USB serial is separate and is not its command interface. See [Controller usage and connections](controller-wiring.md) for the full physical pin map.
 
 The controller sends one newline-terminated CSV line per second over this serial link:
 

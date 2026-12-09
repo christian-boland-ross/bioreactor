@@ -1,4 +1,4 @@
-// Teammate stirring PI control: D2 Hall input, D10 PWM, 70 pulses/revolution.
+// Nano ESP32 (ABX00083) stirring PI control: D2 Hall input, D10 PWM, 70 pulses/revolution.
 // Gains and feedforward retain the original dry-impeller calibration.
 #include <Arduino.h>
 #include <esp_arduino_version.h>

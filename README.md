@@ -29,7 +29,7 @@ Without a live broker configuration, `run.sh` creates or reuses an ignored `back
 
 ## Hardware firmware
 
-The two Arduino Nano ESP32 boards communicate over 115200-baud, 3.3 V UART:
+The controller is an Arduino Nano ESP32 with headers (ABX00083); the networker also targets Nano ESP32. The two boards communicate over 115200-baud, 3.3 V UART:
 
 - **Controller** reads sensors and drives the actuators.
 - **Networker** connects to Wi-Fi/Mosquitto, publishes telemetry, and forwards validated commands to the controller.
@@ -48,7 +48,8 @@ The sensor telemetry path is implemented in software: controller UART → networ
 - [MQTT setup](docs/mqtt.md) — broker, receiver, and mock publisher.
 - [Networker setup](docs/networker.md) — gateway firmware and scripts.
 - [Connecting to the broker](docs/connecting.md) — shared-hotspot client instructions.
-- [Controller](docs/controller.md) — hardware, UART commands, and subsystem checks.
+- [Controller: how it works](docs/controller.md) — subsystem functions, shared lifecycle and sketch coordination.
+- [Controller usage and connections](docs/controller-wiring.md) — Nano ESP32 pin map, physical wiring, build and commands.
 - [MQTT and UART protocol reference](docs/MQTT_REFERENCE.md) — canonical topics, payloads, and delivery behavior.
 - [Known gaps and next steps](docs/TODO.md).
 

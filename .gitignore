@@ -1,5 +1,6 @@
 # Backend
 .venv/
+/backend/.venv-win/
 .env
 __pycache__/
 *.pyc

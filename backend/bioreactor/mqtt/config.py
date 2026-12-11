@@ -23,6 +23,9 @@ MQTT_MOCK_TOPIC = os.getenv(
     "bioreactor/mock/esp32-to-broker/sensors/data",
 )
 
+# Set to "true" in .env when using the university simulator, whose payloads
+# need converting to the reference format.
+USE_SIMULATOR = os.getenv("USE_SIMULATOR", "false").lower() == "true"
 
 MAX_RECORDS_PER_SENSOR = int(os.getenv("MAX_RECORDS_PER_SENSOR", 10000))
 

@@ -10,45 +10,17 @@ import json
 import math
 import signal
 import time
-from collections.abc import Callable
-from dataclasses import dataclass
-from typing import Literal, TypedDict
 
 import paho.mqtt.client as mqtt
 
-from bioreactor.mqtt import config, data_logger
-
-
-class SensorValues(TypedDict):
-    temp: float | None
-    ph: float | None
-    rpm: int
-
-
-SensorCallback = Callable[[SensorValues, int], None]
-GatewayStatus = Literal["online", "offline", "unknown"]
-GatewayStatusCallback = Callable[[GatewayStatus], None]
-
-
-@dataclass(frozen=True)
-class MqttCallbacks:
-    sensor_reading: SensorCallback | None = None
-    gateway_status: GatewayStatusCallback | None = None
-
-
-def _get_callbacks(userdata) -> MqttCallbacks:
-    if isinstance(userdata, MqttCallbacks):
-        return userdata
-    if callable(userdata):
-        return MqttCallbacks(sensor_reading=userdata)
-    return MqttCallbacks()
+from bioreactor.mqtt import config, data_logger, sim_data_converter
 
 
 # ---------- In-memory storage ----------
 # Sensor fields included in live and mock JSON payloads.
 SENSOR_TYPES = ["temp", "ph", "rpm"]
 SENSOR_RANGES = {
-    "temp": (18.0, 30.0),
+    "temp": (20.0, 40.0),
     "ph": (3.0, 7.5),
     "rpm": (500, 1500),
 }
@@ -59,7 +31,7 @@ MQTT_SUBSCRIPTIONS = [
     (config.MQTT_STATUS_TOPIC, 1),
     (config.MQTT_MOCK_TOPIC, 1),
 ]
-gateway_status: Literal["online", "offline"] | None = None
+gateway_status: str | None = None
 
 # One list of readings per sensor, e.g. sensor_data["ph"] is a list of
 # {"elapsed_ms": ..., "value": ...} dictionaries, oldest first.
@@ -93,7 +65,7 @@ def get_readings(sensor_type):
 
 
 # ---------- Reading incoming messages ----------
-def parse_sensor_payload(payload_bytes: bytes) -> tuple[SensorValues, int]:
+def parse_sensor_payload(payload_bytes: bytes) -> tuple[dict[str, float | int], int]:
     """Parse the reference JSON payload."""
 
     try:
@@ -120,26 +92,22 @@ def parse_sensor_payload(payload_bytes: bytes) -> tuple[SensorValues, int]:
     rpm = payload["rpm"]
     elapsed_ms = payload["elapsed_ms"]
 
-    if temperature is not None and (
-        isinstance(temperature, bool) or not isinstance(temperature, (int, float))
+    if (
+        isinstance(temperature, bool)
+        or not isinstance(temperature, (int, float))
+        or isinstance(ph, bool)
+        or not isinstance(ph, (int, float))
     ):
-        raise ValueError("temp must be a number or null")
-    if ph is not None and (
-        isinstance(ph, bool) or not isinstance(ph, (int, float))
-    ):
-        raise ValueError("ph must be a number or null")
+        raise ValueError("temp and ph must be numbers")
     if isinstance(rpm, bool) or not isinstance(rpm, int):
         raise ValueError("rpm must be an integer")
     if isinstance(elapsed_ms, bool) or not isinstance(elapsed_ms, int):
         raise ValueError("elapsed_ms must be an integer")
 
-    temperature = float(temperature) if temperature is not None else None
-    ph = float(ph) if ph is not None else None
+    temperature = float(temperature)
+    ph = float(ph)
 
-    if (
-        (temperature is not None and not math.isfinite(temperature))
-        or (ph is not None and not math.isfinite(ph))
-    ):
+    if not math.isfinite(temperature) or not math.isfinite(ph):
         raise ValueError("temp and ph must be finite numbers")
     if not 0 <= elapsed_ms <= MAX_ELAPSED_MS:
         raise ValueError(f"elapsed_ms must be between 0 and {MAX_ELAPSED_MS}")
@@ -147,7 +115,7 @@ def parse_sensor_payload(payload_bytes: bytes) -> tuple[SensorValues, int]:
     return {"temp": temperature, "ph": ph, "rpm": rpm}, elapsed_ms
 
 
-def parse_status_payload(payload_bytes: bytes) -> Literal["online", "offline"]:
+def parse_status_payload(payload_bytes: bytes) -> str:
     try:
         status = payload_bytes.decode("utf-8").strip()
     except UnicodeDecodeError as error:
@@ -159,12 +127,10 @@ def parse_status_payload(payload_bytes: bytes) -> Literal["online", "offline"]:
     return status
 
 
-def validate_sensor_ranges(values: SensorValues) -> list[str]:
+def validate_sensor_ranges(values: dict[str, float | int]) -> list[str]:
     warnings = []
     for sensor, (minimum, maximum) in SENSOR_RANGES.items():
         value = values[sensor]
-        if value is None:
-            continue
         if not minimum <= value <= maximum:
             warnings.append(
                 f"{sensor}={value:g} is outside the expected range {minimum:g}-{maximum:g}"
@@ -192,12 +158,6 @@ def on_connect(client, userdata, flags, reason_code, properties):
 def on_disconnect(client, userdata, disconnect_flags, reason_code, properties):
     """Runs when the connection to the broker is lost or closed."""
 
-    global gateway_status
-    gateway_status = None
-    callbacks = _get_callbacks(userdata)
-    if callbacks.gateway_status:
-        callbacks.gateway_status("unknown")
-
     print(f"Disconnected from broker ({reason_code}). Will retry automatically.")
 
 
@@ -205,7 +165,6 @@ def on_message(client, userdata, msg):
     """Runs every time a message arrives on a subscribed topic."""
 
     global gateway_status
-    callbacks = _get_callbacks(userdata)
 
     if msg.topic == config.MQTT_STATUS_TOPIC:
         try:
@@ -215,8 +174,6 @@ def on_message(client, userdata, msg):
             return
 
         gateway_status = status
-        if callbacks.gateway_status:
-            callbacks.gateway_status(status)
         retained = " (retained)" if msg.retain else ""
         print(f"Gateway status: {status}{retained}")
         return
@@ -225,8 +182,14 @@ def on_message(client, userdata, msg):
         print(f"Message processing error: unexpected topic {msg.topic}")
         return
 
+    payload = msg.payload
+
+    # CONVERTER USED
+    if config.USE_SIMULATOR and msg.topic == config.MQTT_SENSOR_TOPIC:
+        payload = sim_data_converter.convert_payload(payload)
+
     try:
-        values, elapsed_ms = parse_sensor_payload(msg.payload)
+        values, elapsed_ms = parse_sensor_payload(payload)
     except ValueError as error:
         print(f"Message processing error on {msg.topic}: {error}")
         return
@@ -235,14 +198,9 @@ def on_message(client, userdata, msg):
         print(f"Sensor validation warning: {warning}; reading retained")
 
     for sensor_type, value in values.items():
-        if value is None:
-            continue
         record = {"elapsed_ms": elapsed_ms, "value": value}
         store_reading(sensor_type, record)
         data_logger.log_reading(sensor_type, record)
-
-    if callbacks.sensor_reading:
-        callbacks.sensor_reading(values, elapsed_ms)
 
     print(
         f"[{msg.topic}] elapsed_ms={elapsed_ms}, "
@@ -277,14 +235,15 @@ client = create_client()
 
 
 # ---------- Start / stop ----------
-def start(
-    on_sensor_reading: SensorCallback | None = None,
-    on_gateway_status: GatewayStatusCallback | None = None,
-) -> None:
-    """Connects to the broker and receives messages in a background thread."""
+def start():
+    """Rebuilds the baseline, then receives messages in a background thread."""
 
     config.validate_mqtt_config()
-    client.user_data_set(MqttCallbacks(on_sensor_reading, on_gateway_status))
+
+    from bioreactor.analysis import stats_main
+
+    _, reason = stats_main.update_baseline()
+    print(f"Baseline: {reason}")
 
     # connect_async() does not fail if the broker is down right now.
     # The background thread keeps retrying until it succeeds.

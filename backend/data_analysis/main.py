@@ -2,8 +2,8 @@
 
 import asyncio
 
-from bioreactor.mqtt import client as mqtt_client
-from bioreactor.websocket import server as websocket_server
+from data_analysis.mqtt import client as mqtt_client
+from data_analysis.websocket import server as websocket_server
 
 
 def main() -> None:

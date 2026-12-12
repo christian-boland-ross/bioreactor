@@ -1,7 +1,7 @@
 import time
 from collections import Counter
 
-from bioreactor.analysis import baseline
+from data_analysis.analysis import baseline
 
 
 LIMIT_SIGMAS = 3.5      # same limit the detectors use

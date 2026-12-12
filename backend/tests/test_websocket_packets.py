@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime
 
-from bioreactor.websocket.packets import create_dashboard_packet
+from data_analysis.websocket.packets import create_dashboard_packet
 
 
 class SensorPacketTests(unittest.TestCase):

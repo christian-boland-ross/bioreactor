@@ -23,7 +23,7 @@
 import math
 import statistics
 
-from bioreactor.analysis import point_detection
+from data_analysis.analysis import point_detection
 
 
 # ---------- Settings ----------

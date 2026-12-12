@@ -3,8 +3,8 @@ import json
 
 from websockets.asyncio.server import ServerConnection, broadcast, serve
 
-from bioreactor.analysis import stats_main
-from bioreactor.websocket import packets
+from data_analysis.analysis import stats_main
+from data_analysis.websocket import packets
 
 HOST = "127.0.0.1"
 PORT = 8000

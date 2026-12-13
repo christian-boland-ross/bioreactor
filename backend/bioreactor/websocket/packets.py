@@ -1,7 +1,25 @@
 import time
 from collections import Counter
+from datetime import datetime, timezone
 
 from bioreactor.analysis import baseline
+
+
+def create_dashboard_packet(
+    temperature: float | None,
+    ph: float | None,
+    stirring_speed: int,
+):
+    return {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "temperature": temperature,
+        "ph": ph,
+        "stirringSpeed": stirring_speed,
+    }
+
+
+def create_gateway_status_packet(status):
+    return {"type": "gateway_status", "status": status}
 
 
 LIMIT_SIGMAS = 3.5      # same limit the detectors use
@@ -97,6 +115,7 @@ def analysis_packet(rows, anomalies):
     return envelope("analysis", {
         "baseline_exists": baseline.get_baseline() is not None,
         "window": window,
+        "reading_count": len(rows),
         "anomalies": items,
         "summary": {
             "total": len(items),

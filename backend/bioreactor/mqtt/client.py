@@ -10,10 +10,33 @@ import json
 import math
 import signal
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Literal
 
 import paho.mqtt.client as mqtt
 
 from bioreactor.mqtt import config, data_logger, sim_data_converter
+
+
+SensorValues = dict[str, float | int | None]
+SensorCallback = Callable[[SensorValues, int], None]
+GatewayStatus = Literal["online", "offline", "unknown"]
+GatewayStatusCallback = Callable[[GatewayStatus], None]
+
+
+@dataclass(frozen=True)
+class MqttCallbacks:
+    sensor_reading: SensorCallback | None = None
+    gateway_status: GatewayStatusCallback | None = None
+
+
+def _get_callbacks(userdata) -> MqttCallbacks:
+    if isinstance(userdata, MqttCallbacks):
+        return userdata
+    if callable(userdata):
+        return MqttCallbacks(sensor_reading=userdata)
+    return MqttCallbacks()
 
 
 # ---------- In-memory storage ----------
@@ -92,22 +115,24 @@ def parse_sensor_payload(payload_bytes: bytes) -> tuple[dict[str, float | int], 
     rpm = payload["rpm"]
     elapsed_ms = payload["elapsed_ms"]
 
-    if (
-        isinstance(temperature, bool)
-        or not isinstance(temperature, (int, float))
-        or isinstance(ph, bool)
-        or not isinstance(ph, (int, float))
+    if temperature is not None and (
+        isinstance(temperature, bool) or not isinstance(temperature, (int, float))
     ):
-        raise ValueError("temp and ph must be numbers")
+        raise ValueError("temp must be a number or null")
+    if ph is not None and (isinstance(ph, bool) or not isinstance(ph, (int, float))):
+        raise ValueError("ph must be a number or null")
     if isinstance(rpm, bool) or not isinstance(rpm, int):
         raise ValueError("rpm must be an integer")
     if isinstance(elapsed_ms, bool) or not isinstance(elapsed_ms, int):
         raise ValueError("elapsed_ms must be an integer")
 
-    temperature = float(temperature)
-    ph = float(ph)
+    temperature = float(temperature) if temperature is not None else None
+    ph = float(ph) if ph is not None else None
 
-    if not math.isfinite(temperature) or not math.isfinite(ph):
+    if (
+        (temperature is not None and not math.isfinite(temperature))
+        or (ph is not None and not math.isfinite(ph))
+    ):
         raise ValueError("temp and ph must be finite numbers")
     if not 0 <= elapsed_ms <= MAX_ELAPSED_MS:
         raise ValueError(f"elapsed_ms must be between 0 and {MAX_ELAPSED_MS}")
@@ -127,10 +152,12 @@ def parse_status_payload(payload_bytes: bytes) -> str:
     return status
 
 
-def validate_sensor_ranges(values: dict[str, float | int]) -> list[str]:
+def validate_sensor_ranges(values: dict[str, float | int | None]) -> list[str]:
     warnings = []
     for sensor, (minimum, maximum) in SENSOR_RANGES.items():
         value = values[sensor]
+        if value is None:
+            continue
         if not minimum <= value <= maximum:
             warnings.append(
                 f"{sensor}={value:g} is outside the expected range {minimum:g}-{maximum:g}"
@@ -158,6 +185,13 @@ def on_connect(client, userdata, flags, reason_code, properties):
 def on_disconnect(client, userdata, disconnect_flags, reason_code, properties):
     """Runs when the connection to the broker is lost or closed."""
 
+    global gateway_status
+
+    gateway_status = None
+    callbacks = _get_callbacks(userdata)
+    if callbacks.gateway_status is not None:
+        callbacks.gateway_status("unknown")
+
     print(f"Disconnected from broker ({reason_code}). Will retry automatically.")
 
 
@@ -165,6 +199,7 @@ def on_message(client, userdata, msg):
     """Runs every time a message arrives on a subscribed topic."""
 
     global gateway_status
+    callbacks = _get_callbacks(userdata)
 
     if msg.topic == config.MQTT_STATUS_TOPIC:
         try:
@@ -174,6 +209,8 @@ def on_message(client, userdata, msg):
             return
 
         gateway_status = status
+        if callbacks.gateway_status is not None:
+            callbacks.gateway_status(status)
         retained = " (retained)" if msg.retain else ""
         print(f"Gateway status: {status}{retained}")
         return
@@ -200,7 +237,11 @@ def on_message(client, userdata, msg):
     for sensor_type, value in values.items():
         record = {"elapsed_ms": elapsed_ms, "value": value}
         store_reading(sensor_type, record)
-        data_logger.log_reading(sensor_type, record)
+        if value is not None:
+            data_logger.log_reading(sensor_type, record)
+
+    if callbacks.sensor_reading is not None:
+        callbacks.sensor_reading(values, elapsed_ms)
 
     print(
         f"[{msg.topic}] elapsed_ms={elapsed_ms}, "
@@ -235,15 +276,17 @@ client = create_client()
 
 
 # ---------- Start / stop ----------
-def start():
+def start(callbacks: MqttCallbacks | SensorCallback | None = None):
     """Rebuilds the baseline, then receives messages in a background thread."""
 
     config.validate_mqtt_config()
 
     from bioreactor.analysis import stats_main
 
-    _, reason = stats_main.update_baseline()
-    print(f"Baseline: {reason}")
+    _, reason, sensor = stats_main.update_baseline()
+    print(f"Baseline: {reason}" + (f" ({sensor})" if sensor else ""))
+
+    client.user_data_set(callbacks)
 
     # connect_async() does not fail if the broker is down right now.
     # The background thread keeps retrying until it succeeds.

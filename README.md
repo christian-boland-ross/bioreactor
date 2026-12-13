@@ -18,7 +18,7 @@ From the repository root:
 
 Open <http://localhost:5173>. Press Ctrl+C to stop.
 
-Without live broker settings, this uses mock readings. If an existing local broker needs a password, configure it using the backend guide below.
+Without live broker settings, this starts a local demo publisher that generates synthetic readings; these do not come from the hardware. See the [MQTT guide](docs/mqtt.md) for the mock topic and the [backend guide](docs/backend.md) for how demo and live broker settings are selected. If an existing local broker needs a password, configure it using the backend guide below.
 
 ## System guides
 

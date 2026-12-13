@@ -1,7 +1,8 @@
 import unittest
 from datetime import datetime
+from unittest.mock import patch
 
-from bioreactor.websocket.packets import create_dashboard_packet
+from bioreactor.websocket.packets import analysis_packet, create_dashboard_packet
 
 
 class SensorPacketTests(unittest.TestCase):
@@ -22,6 +23,18 @@ class SensorPacketTests(unittest.TestCase):
 
         self.assertIsNone(packet["temperature"])
         self.assertEqual(packet["ph"], 6.8)
+
+    def test_analysis_packet_reports_synchronized_reading_count(self):
+        rows = [
+            {"elapsed_ms": 1000, "temp": 25.4, "ph": 6.8, "rpm": 1200},
+            {"elapsed_ms": 2000, "temp": 25.5, "ph": 6.9, "rpm": 1210},
+        ]
+
+        with patch("bioreactor.websocket.packets.baseline.get_baseline", return_value=None):
+            packet = analysis_packet(rows, [])
+
+        self.assertEqual(packet["type"], "analysis")
+        self.assertEqual(packet["data"]["reading_count"], 2)
 
 
 if __name__ == "__main__":

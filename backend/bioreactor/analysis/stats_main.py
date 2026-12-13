@@ -47,6 +47,9 @@ def build_rows(readings):
         if not temp["elapsed_ms"] == ph["elapsed_ms"] == rpm["elapsed_ms"]:
             continue
 
+        if temp["value"] is None or ph["value"] is None or rpm["value"] is None:
+            continue
+
         rows.append({
             "elapsed_ms": temp["elapsed_ms"],
             "temp": float(temp["value"]),
@@ -82,9 +85,20 @@ def get_history_rows():
 
 # ---------- Analysis ----------
 def update_baseline(force=False):
-    """Rebuilds the baseline from the saved history. Returns (updated, reason)."""
+    """Rebuilds the baseline and returns (updated, reason, sensor).
 
-    return baseline.update_baseline(get_history_rows(), force)
+    Prefer complete live rows. Until enough are available, use saved history
+    as a warm start and append the current live rows.
+    """
+
+    memory_rows = get_memory_rows()
+    rows = memory_rows
+    if len(memory_rows) < baseline.MIN_TRAIN_ROWS:
+        history_rows = get_history_rows()
+        if len(history_rows) > len(memory_rows):
+            rows = history_rows
+
+    return baseline.update_baseline(rows, force)
 
 
 def check_rows(rows):

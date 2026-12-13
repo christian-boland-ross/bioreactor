@@ -1,0 +1,27 @@
+"""Application entry point for the bioreactor backend."""
+
+import asyncio
+
+from bioreactor.mqtt import client as mqtt_client
+from bioreactor.websocket import server as websocket_server
+
+
+def main() -> None:
+    """Start MQTT ingestion and the WebSocket server, then shut them down together."""
+
+    mqtt_started = False
+
+    try:
+        mqtt_client.start()
+        mqtt_started = True
+        asyncio.run(websocket_server.main())
+    except KeyboardInterrupt:
+        print("\nStopping backend...")
+    finally:
+        if mqtt_started:
+            mqtt_client.stop()
+            mqtt_client.print_summary()
+
+
+if __name__ == "__main__":
+    main()

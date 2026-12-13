@@ -1,109 +1,82 @@
 import asyncio
 import json
-import os
 
-from websockets.asyncio.server import ServerConnection, serve
-from websockets.exceptions import ConnectionClosed
+from websockets.asyncio.server import ServerConnection, broadcast, serve
 
-from bioreactor.mqtt import client as mqtt_client
-from bioreactor.mqtt.client import (
-    GatewayStatus,
-    GatewayStatusCallback,
-    SensorCallback,
-    SensorValues,
-)
-from bioreactor.websocket.packets import (
-    DashboardMessage,
-    DashboardSensorPacket,
-    create_dashboard_packet,
-    create_gateway_status_packet,
-)
+from bioreactor.analysis import stats_main
+from bioreactor.websocket import packets
 
-HOST = os.environ.get("BIOREACTOR_HOST", "127.0.0.1")
+HOST = "127.0.0.1"
 PORT = 8000
-dashboard_clients: set[ServerConnection] = set()
-current_gateway_status: GatewayStatus = "unknown"
+ANALYSIS_INTERVAL_SECONDS = 1
+BASELINE_INTERVAL_SECONDS = 60
+
+clients = set()
+
+# Shown to a dashboard that connects before the first baseline attempt
+last_baseline_packet = packets.baseline_packet(False, "none", None)
 
 
+def send_to_all(packet):
+    # allow_nan=False makes a stray NaN raise an error instead of sending invalid JSON
+    broadcast(clients, json.dumps(packet, allow_nan=False))
+
+
+# ---------- Work done in a thread (reads the log file, so it can block) ----------
+def make_baseline_packet():
+    updated, reason, sensor = stats_main.update_baseline()
+    return packets.baseline_packet(updated, reason, sensor)
+
+
+def make_analysis_packet():
+    rows = stats_main.get_memory_rows()
+    anomalies = stats_main.check_rows(rows)
+    return packets.analysis_packet(rows, anomalies)
+
+
+# ---------- Background tasks ----------
+async def baseline_loop():
+    global last_baseline_packet
+    while True:
+        try:
+            last_baseline_packet = await asyncio.to_thread(make_baseline_packet)
+            send_to_all(last_baseline_packet)
+        except Exception as error:
+            print(f"Baseline update failed: {error}")
+        await asyncio.sleep(BASELINE_INTERVAL_SECONDS)
+
+
+async def analysis_loop():
+    while True:
+        try:
+            send_to_all(await asyncio.to_thread(make_analysis_packet))
+        except Exception as error:
+            print(f"Analysis failed: {error}")
+        await asyncio.sleep(ANALYSIS_INTERVAL_SECONDS)
+
+
+# ---------- Connections ----------
 async def handle_connection(websocket: ServerConnection) -> None:
     if websocket.request.path != "/ws":
         await websocket.close(code=1008, reason="Expected WebSocket path /ws")
         return
 
-    dashboard_clients.add(websocket)
     print("Dashboard connected")
+    clients.add(websocket)
+
     try:
-        try:
-            await websocket.send(
-                json.dumps(create_gateway_status_packet(current_gateway_status))
-            )
-        except ConnectionClosed:
-            return
+        # A dashboard that connects late still gets the latest baseline
+        await websocket.send(json.dumps(last_baseline_packet, allow_nan=False))
         await websocket.wait_closed()
     finally:
-        dashboard_clients.discard(websocket)
+        clients.discard(websocket)
         print("Dashboard disconnected")
 
 
-async def broadcast_packet(packet: DashboardMessage) -> None:
-    message = json.dumps(packet)
-    for websocket in tuple(dashboard_clients):
-        try:
-            await websocket.send(message)
-        except ConnectionClosed:
-            dashboard_clients.discard(websocket)
-
-
-def create_sensor_callback(
-    loop: asyncio.AbstractEventLoop,
-) -> SensorCallback:
-    def schedule_broadcast(packet: DashboardSensorPacket) -> None:
-        asyncio.create_task(broadcast_packet(packet))
-
-    def on_sensor_reading(values: SensorValues, _: int) -> None:
-        packet = create_dashboard_packet(
-            values["temp"],
-            values["ph"],
-            values["rpm"],
-        )
-        loop.call_soon_threadsafe(schedule_broadcast, packet)
-
-    return on_sensor_reading
-
-
-def create_gateway_status_callback(
-    loop: asyncio.AbstractEventLoop,
-) -> GatewayStatusCallback:
-    def schedule_broadcast(status: GatewayStatus) -> None:
-        asyncio.create_task(broadcast_gateway_status(status))
-
-    def on_gateway_status(status: GatewayStatus) -> None:
-        loop.call_soon_threadsafe(schedule_broadcast, status)
-
-    return on_gateway_status
-
-
-async def broadcast_gateway_status(status: GatewayStatus) -> None:
-    global current_gateway_status
-    if status == current_gateway_status:
-        return
-
-    current_gateway_status = status
-    await broadcast_packet(create_gateway_status_packet(status))
-
-
 async def main() -> None:
-    loop = asyncio.get_running_loop()
-    on_sensor_reading = create_sensor_callback(loop)
-    on_gateway_status = create_gateway_status_callback(loop)
-
     async with serve(handle_connection, HOST, PORT):
         print(f"WebSocket server listening at ws://{HOST}:{PORT}/ws")
-        mqtt_client.start(on_sensor_reading, on_gateway_status)
-        try:
-            await asyncio.Future()
-        finally:
-            mqtt_client.stop()
+        await asyncio.gather(baseline_loop(), analysis_loop())
 
 
 if __name__ == "__main__":

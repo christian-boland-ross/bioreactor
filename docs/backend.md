@@ -26,7 +26,7 @@ To run only the backend, from `backend/`:
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python -m bioreactor.websocket.server
+python -m data_analysis.websocket.server
 ```
 
 Configure `.env` first; starting the server directly does not set up a demo broker. Its default address is `ws://127.0.0.1:8000/ws`. If MQTT is unavailable it retries, but cannot deliver new readings.
@@ -51,6 +51,6 @@ Allow TCP 8000 through its firewall if needed. Set the dashboard's server addres
 
 The WebSocket also sends versioned `baseline` and `analysis` packets. Baselines are retrained about once a minute from up to 2,000 recent synchronized readings, preferring complete live samples and using saved history when it contains more usable rows. A baseline needs at least 50 suitable samples; incomplete, physically implausible and point-anomalous samples are excluded. The baseline packet reports whether training succeeded and, if not, why it was held. Analysis runs about once a second over readings currently held in memory and reports the number of synchronized samples, the analysis window, anomaly events and event counts by method. It detects point anomalies (modified z-score and Mahalanobis distance), contextual anomalies (regression residuals) and collective shifts (EWMA). Baseline limits are diagnostic thresholds only, not safe operating limits. The dashboard displays baseline training progress, per-sensor statistics, event counts once detection is active, and recent anomaly details.
 
-From `backend/`, use `python -m bioreactor.mqtt.client` to receive and log without the dashboard, or `python -m bioreactor.analysis.stats_main` to analyse saved readings.
+From `backend/`, use `python -m data_analysis.mqtt.client` to receive and log without the dashboard, or `python -m data_analysis.analysis.stats_main` to analyse saved readings.
 
 Check backend changes from `backend/`: `python -m unittest discover -s tests -v`.

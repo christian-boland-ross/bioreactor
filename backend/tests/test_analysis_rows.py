@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from bioreactor.analysis import stats_main
+from data_analysis.analysis import stats_main
 
 
 def rows(count):

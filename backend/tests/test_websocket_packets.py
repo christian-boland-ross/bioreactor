@@ -2,7 +2,7 @@ import unittest
 from datetime import datetime
 from unittest.mock import patch
 
-from bioreactor.websocket.packets import analysis_packet, create_dashboard_packet
+from data_analysis.websocket.packets import analysis_packet, create_dashboard_packet
 
 
 class SensorPacketTests(unittest.TestCase):
@@ -30,7 +30,7 @@ class SensorPacketTests(unittest.TestCase):
             {"elapsed_ms": 2000, "temp": 25.5, "ph": 6.9, "rpm": 1210},
         ]
 
-        with patch("bioreactor.websocket.packets.baseline.get_baseline", return_value=None):
+        with patch("data_analysis.websocket.packets.baseline.get_baseline", return_value=None):
             packet = analysis_packet(rows, [])
 
         self.assertEqual(packet["type"], "analysis")

@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 
-from bioreactor.mqtt import client, config
+from data_analysis.mqtt import client, config
 
 
 class MqttPayloadTests(unittest.TestCase):

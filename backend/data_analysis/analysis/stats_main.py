@@ -9,11 +9,11 @@
 # and passed to baseline.py and point_detection.py.
 #
 # Run this file directly to build a baseline from the saved history and check it:
-#     python -m bioreactor.analysis.stats_main
+#     python -m data_analysis.analysis.stats_main
 
-from bioreactor.analysis import baseline, collective_detection, contextual_detection, point_detection
-from bioreactor.mqtt import client as mqtt_client
-from bioreactor.mqtt import data_logger
+from data_analysis.analysis import baseline, collective_detection, contextual_detection, point_detection
+from data_analysis.mqtt import client as mqtt_client
+from data_analysis.mqtt import data_logger
 
 
 # ---------- Getting the data ----------

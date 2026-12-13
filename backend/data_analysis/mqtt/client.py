@@ -4,7 +4,7 @@
 # stored separately with the gateway elapsed time for statistics and analysis.
 #
 # Run this module directly to watch incoming data:
-#     python -m bioreactor.mqtt.client
+#     python -m data_analysis.mqtt.client
 
 import json
 import math
@@ -16,7 +16,7 @@ from typing import Literal
 
 import paho.mqtt.client as mqtt
 
-from bioreactor.mqtt import config, data_logger, sim_data_converter
+from data_analysis.mqtt import config, data_logger, sim_data_converter
 
 
 SensorValues = dict[str, float | int | None]
@@ -281,7 +281,7 @@ def start(callbacks: MqttCallbacks | SensorCallback | None = None):
 
     config.validate_mqtt_config()
 
-    from bioreactor.analysis import stats_main
+    from data_analysis.analysis import stats_main
 
     _, reason, sensor = stats_main.update_baseline()
     print(f"Baseline: {reason}" + (f" ({sensor})" if sensor else ""))
@@ -313,7 +313,7 @@ def print_summary():
 
 
 # ---------- Run directly ----------
-# This section only runs for "python -m bioreactor.mqtt.client", not when another file
+# This section only runs for "python -m data_analysis.mqtt.client", not when another file
 # imports mqtt_client, so importing it never connects or blocks.
 keep_running = True
 

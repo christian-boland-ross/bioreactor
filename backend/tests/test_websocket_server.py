@@ -7,8 +7,8 @@ from unittest.mock import patch
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 
-from bioreactor.mqtt import client as mqtt_client, config
-from bioreactor.websocket import server as websocket_server
+from data_analysis.mqtt import client as mqtt_client, config
+from data_analysis.websocket import server as websocket_server
 
 
 class WebSocketBridgeTests(unittest.IsolatedAsyncioTestCase):

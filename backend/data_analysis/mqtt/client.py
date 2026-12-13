@@ -207,10 +207,11 @@ def on_message(client, userdata, msg):
         store_reading(sensor_type, record)
         data_logger.log_reading(sensor_type, record)
 
-    print(
-        f"[{msg.topic}] elapsed_ms={elapsed_ms}, "
-        f"temp={values['temp']}, ph={values['ph']}, rpm={values['rpm']}"
-    )
+    # # testing: print the readings as they arrive
+    # print(
+    #     f"[{msg.topic}] elapsed_ms={elapsed_ms}, "
+    #     f"temp={values['temp']}, ph={values['ph']}, rpm={values['rpm']}"
+    # )
 
 
 # ---------- Client setup ----------

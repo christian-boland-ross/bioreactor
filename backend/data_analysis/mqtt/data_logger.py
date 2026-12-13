@@ -61,7 +61,7 @@ def flush():
 
             saved_data[sensor_type].extend(records)
 
-        print(f"Saved {pending_count} readings to {config.LOG_FILE_PATH}") # testing
+        # print(f"Saved {pending_count} readings to {config.LOG_FILE_PATH}") # testing
 
         write_log_file(saved_data)
 

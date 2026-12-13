@@ -159,6 +159,11 @@ def on_disconnect(client, userdata, disconnect_flags, reason_code, properties):
     """Runs when the connection to the broker is lost or closed."""
 
     print(f"Disconnected from broker ({reason_code}). Will retry automatically.")
+    data_logger.flush()
+    saved_data = data_logger.load_log_file()
+    print(f"Readings stored in {config.LOG_FILE_PATH}:")
+    for sensor_type in SENSOR_TYPES:
+        print(f"  {sensor_type}: {len(saved_data.get(sensor_type, []))}")
 
 
 def on_message(client, userdata, msg):

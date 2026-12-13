@@ -1,6 +1,8 @@
 # Stores settings for the project: broker address, topics, credentials, limits.
 
 import os
+from pathlib import Path
+
 from dotenv import load_dotenv
 
 # Load the lines in .env into environment variables
@@ -26,13 +28,27 @@ MQTT_MOCK_TOPIC = os.getenv(
 # Set to "true" in .env when using the university simulator, whose payloads
 # need converting to the reference format.
 USE_SIMULATOR = os.getenv("USE_SIMULATOR", "false").lower() == "true"
+NOFAULTS = os.getenv("NOFAULTS", "false").lower() == "true"
 
 MAX_RECORDS_PER_SENSOR = int(os.getenv("MAX_RECORDS_PER_SENSOR", 10000))
 
 
 # ---------- Persistent storage (used by data_logger.py) ----------
-# The JSON file that every reading is saved to permanently
-LOG_FILE_PATH = os.getenv("LOG_FILE_PATH", "data/sensor_log.json")
+SENSOR_LOG_PATH = os.getenv("LOG_FILE_PATH", "data/sensor_log.json")
+BASELINE_LOG_PATH = os.getenv(
+    "BASELINE_LOG_PATH",
+    str(Path(__file__).resolve().parents[2] / "data" / "baseline_log.json"),
+)
+
+
+def get_log_file_path():
+    """Returns the output log path selected by the NOFAULTS setting."""
+
+    return BASELINE_LOG_PATH if NOFAULTS else SENSOR_LOG_PATH
+
+
+# Keep the selected path available to callers that display the active log.
+LOG_FILE_PATH = get_log_file_path()
 
 # Readings are saved to disk in batches of this size.
 # 1 = save after every reading (safest, but writes to disk most often).

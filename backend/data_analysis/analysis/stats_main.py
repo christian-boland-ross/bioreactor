@@ -11,9 +11,15 @@
 # Run this file directly to build a baseline from the saved history and check it:
 #     python -m data_analysis.analysis.stats_main
 
+import json
+from pathlib import Path
+from pprint import pprint
+
 from data_analysis.analysis import baseline, collective_detection, contextual_detection, point_detection
 from data_analysis.mqtt import client as mqtt_client
 from data_analysis.mqtt import data_logger
+
+BASELINE_LOG_PATH = Path(__file__).resolve().parents[2] / "data" / "baseline_log.json"
 
 
 # ---------- Getting the data ----------
@@ -80,11 +86,33 @@ def get_history_rows():
     return build_rows(readings)
 
 
+def get_nofault_rows():
+    """Rows from no-fault readings saved in baseline_log.json."""
+
+    if BASELINE_LOG_PATH.exists():
+        with BASELINE_LOG_PATH.open("r", encoding="utf-8") as file:
+            saved = json.load(file)
+    else:
+        saved = {}
+
+    readings = {}
+    for sensor in mqtt_client.SENSOR_TYPES:
+        readings[sensor] = saved.get(sensor, [])
+
+    return build_rows(readings)
+
+
 # ---------- Analysis ----------
 def update_baseline(force=False):
     """Rebuilds the baseline from saved history and returns (updated, reason, sensor)."""
+    
+    result = baseline.update_baseline(get_nofault_rows(), force)
+    updated, _, _ = result
+    if updated:
+        print("Baseline updated:")
+        pprint(baseline.get_baseline())
 
-    return baseline.update_baseline(get_history_rows(), force)
+    return result
 
 
 def check_rows(rows):

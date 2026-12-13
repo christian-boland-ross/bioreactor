@@ -139,6 +139,29 @@ class MqttPayloadTests(unittest.TestCase):
         self.assertIsNone(client.gateway_status)
         callback.assert_called_once_with("unknown")
 
+    def test_broker_disconnect_flushes_and_prints_saved_sensor_counts(self):
+        saved_data = {
+            "temp": [{"value": 25.4}],
+            "ph": [{"value": 6.8}, {"value": 6.9}],
+            "rpm": [{"value": 1200}, {"value": 1210}, {"value": 1220}],
+        }
+
+        with (
+            patch.object(client.data_logger, "flush") as flush,
+            patch.object(client.data_logger, "load_log_file", return_value=saved_data),
+            patch("builtins.print") as print_message,
+        ):
+            client.on_disconnect(None, None, None, "connection lost", None)
+
+        flush.assert_called_once_with()
+        self.assertIn(
+            call(f"Readings stored in {config.LOG_FILE_PATH}:"),
+            print_message.call_args_list,
+        )
+        self.assertIn(call("  temp: 1"), print_message.call_args_list)
+        self.assertIn(call("  ph: 2"), print_message.call_args_list)
+        self.assertIn(call("  rpm: 3"), print_message.call_args_list)
+
     def test_parses_only_documented_gateway_statuses(self):
         self.assertEqual(client.parse_status_payload(b"online"), "online")
         self.assertEqual(client.parse_status_payload(b"offline"), "offline")

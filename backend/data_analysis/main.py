@@ -14,6 +14,8 @@ def main() -> None:
     try:
         mqtt_client.start()
         mqtt_started = True
+    """Run the WebSocket server and its MQTT ingestion lifecycle."""
+    try:
         asyncio.run(websocket_server.main())
     except KeyboardInterrupt:
         print("\nStopping backend...")
@@ -21,6 +23,7 @@ def main() -> None:
         if mqtt_started:
             mqtt_client.stop()
             mqtt_client.print_summary()
+        mqtt_client.print_summary()
 
 
 if __name__ == "__main__":

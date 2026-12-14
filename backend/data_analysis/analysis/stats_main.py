@@ -1,16 +1,22 @@
-# Joins sensor readings into rows and runs anomaly detection.
-
-import json
-from pathlib import Path
-from pprint import pprint
+# Collects the sensor readings and runs the statistical analysis on them.
+#
+# Readings come from two places:
+#     client.py       the most recent readings, held in memory
+#     data_logger.py  every reading saved in the JSON log file
+#
+# They are joined into rows, one per moment:
+#     {"elapsed_ms": 1000, "temp": 25.1, "ph": 6.8, "rpm": 1200.0}
+# and passed to baseline.py and point_detection.py.
+#
+# Run this file directly to build a baseline from the saved history and check it:
+#     python -m data_analysis.analysis.stats_main
 
 from data_analysis.analysis import baseline, collective_detection, contextual_detection, point_detection
 from data_analysis.mqtt import client as mqtt_client
 from data_analysis.mqtt import data_logger
 
-BASELINE_LOG_PATH = Path(__file__).resolve().parents[2] / "data" / "baseline_log.json"
 
-
+# ---------- Getting the data ----------
 def get_values(sensor_type):
     """Returns just the values stored in memory for one sensor, oldest reading first."""
 
@@ -39,6 +45,9 @@ def build_rows(readings):
         rpm = readings["rpm"][i]
 
         if not temp["elapsed_ms"] == ph["elapsed_ms"] == rpm["elapsed_ms"]:
+            continue
+
+        if temp["value"] is None or ph["value"] is None or rpm["value"] is None:
             continue
 
         rows.append({
@@ -74,32 +83,22 @@ def get_history_rows():
     return build_rows(readings)
 
 
-def get_nofault_rows():
-    """Rows from no-fault readings saved in baseline_log.json."""
-
-    if BASELINE_LOG_PATH.exists():
-        with BASELINE_LOG_PATH.open("r", encoding="utf-8") as file:
-            saved = json.load(file)
-    else:
-        saved = {}
-
-    readings = {}
-    for sensor in mqtt_client.SENSOR_TYPES:
-        readings[sensor] = saved.get(sensor, [])
-
-    return build_rows(readings)
-
-
+# ---------- Analysis ----------
 def update_baseline(force=False):
-    """Rebuilds the baseline from saved history and returns (updated, reason, sensor)."""
-    
-    result = baseline.update_baseline(get_nofault_rows(), force)
-    updated, _, _ = result
-    if updated:
-        print("Baseline updated:")
-        pprint(baseline.get_baseline())
+    """Rebuilds the baseline and returns (updated, reason, sensor).
 
-    return result
+    Prefer complete live rows. Until enough are available, use saved history
+    as a warm start and append the current live rows.
+    """
+
+    memory_rows = get_memory_rows()
+    rows = memory_rows
+    if len(memory_rows) < baseline.MIN_TRAIN_ROWS:
+        history_rows = get_history_rows()
+        if len(history_rows) > len(memory_rows):
+            rows = history_rows
+
+    return baseline.update_baseline(rows, force)
 
 
 def check_rows(rows):
@@ -145,6 +144,7 @@ def print_anomalies(anomalies):
         print(f"{a['elapsed_ms']} -> {end_ms} ms  {a['sensor']:5} {a['method']:19} score {a['score']:.1f}")
 
 
+# ---------- Run directly ----------
 if __name__ == "__main__":
     updated, reason, sensor = update_baseline()
     print(f"Baseline: {reason}" + (f" ({sensor})" if sensor else ""))

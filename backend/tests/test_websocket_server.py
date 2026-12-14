@@ -41,6 +41,8 @@ class WebSocketBridgeTests(unittest.IsolatedAsyncioTestCase):
                         initial_status,
                         {"type": "gateway_status", "status": "unknown"},
                     )
+                    baseline = json.loads(await asyncio.wait_for(dashboard.recv(), 1))
+                    self.assertEqual(baseline["type"], "baseline")
                     callback = websocket_server.create_sensor_callback(
                         asyncio.get_running_loop()
                     )
@@ -81,6 +83,8 @@ class WebSocketBridgeTests(unittest.IsolatedAsyncioTestCase):
                 async with connect(f"ws://127.0.0.1:{port}/ws") as dashboard:
                     initial_status = json.loads(await asyncio.wait_for(dashboard.recv(), 1))
                     self.assertEqual(initial_status["status"], "online")
+                    baseline = json.loads(await asyncio.wait_for(dashboard.recv(), 1))
+                    self.assertEqual(baseline["type"], "baseline")
 
                     callbacks = mqtt_client.MqttCallbacks(
                         gateway_status=websocket_server.create_gateway_status_callback(

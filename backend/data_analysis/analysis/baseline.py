@@ -1,5 +1,24 @@
-# Builds reference statistics used by the anomaly detectors.
-
+# Calculates the baseline: statistics that describe normal operation.
+#
+# This file does not collect any data. stats_main.py passes in "rows", a list of
+# dictionaries with one row per moment, oldest first:
+#     {"elapsed_ms": 1000, "temp": 25.1, "ph": 6.8, "rpm": 1200.0}
+#
+# The baseline holds, for each variable (temp, ph, rpm):
+#     mean, standard deviation, variance, median, MAD, IQR and control limits
+# and for all variables together:
+#     the means, the covariance matrix (and its inverse) and regression coefficients
+#     (each variable predicted from the other two)
+#
+# Only readings that are suitable for training are used:
+#     1. readings inside the physical range of the sensors
+#     2. readings that point_detection.py does not flag as anomalies
+#
+# The baseline is rebuilt with update_baseline(), which refuses to update when the
+# new baseline does not look like normal operation (see the settings below).
+#
+# Uses only the standard "statistics" module (needs Python 3.10 or newer).
+# All settings are starting guesses: tune them against real runs of your reactor.
 
 import math
 import statistics
@@ -7,30 +26,38 @@ import statistics
 from data_analysis.analysis import point_detection
 
 
+# ---------- Settings ----------
 SENSORS = ["temp", "ph", "rpm"]
 
-# Keep training bounds aligned with client.SENSOR_RANGES.
+# Readings outside these ranges are impossible and never used for training
+# (same values as SENSOR_RANGES in client.py)
 PHYSICAL_RANGES = {"temp": (20.0, 40.0), "ph": (3.0, 7.5), "rpm": (500, 1500)}
 
-# Floors prevent zero spread and singular covariance matrices.
+# Smallest standard deviation counted as normal noise for each sensor.
+# Stops a very steady sensor giving a spread of zero (which breaks the
+# modified z-score and the covariance matrix).
 MIN_SD = {"temp": 0.1, "ph": 0.02, "rpm": 5.0}
 
-MIN_TRAIN_ROWS = 50
-CONTROL_LIMIT_SDS = 3
+MIN_TRAIN_ROWS = 50          # fewest readings a baseline can be built from
+CONTROL_LIMIT_SDS = 3        # control limits are the mean +/- this many standard deviations
 
-TRAIN_WINDOW = 2000
+# Updating the baseline
+TRAIN_WINDOW = 2000          # only the most recent readings are used
 MIN_TRAIN_FRACTION = 0.8     # refuse to update if over 20 % of readings looked abnormal
 MAX_MEDIAN_SHIFT = 3         # refuse to update if a median moved by more than this many MADs
 
+# Reason codes returned by update_baseline()
 REASON_UPDATED = "updated"
 REASON_INSUFFICIENT = "insufficient"   # too few suitable readings
 REASON_ABNORMAL = "abnormal"           # too many recent readings looked abnormal
 REASON_SHIFTED = "shifted"             # a sensor moved too far from the current baseline
 
 
+# The baseline in use (None until one has been built)
 current_baseline = None
 
 
+# ---------- Matrix helpers ----------
 def covariance_matrix(columns):
     """Covariance matrix of the three sensors. columns is {sensor: [values]}."""
 
@@ -41,7 +68,7 @@ def covariance_matrix(columns):
             row.append(statistics.covariance(columns[sensor_a], columns[sensor_b]))
         matrix.append(row)
 
-    # Variance floors keep the covariance matrix invertible.
+    # A variance below the noise floor would make the matrix impossible to invert
     for i, sensor in enumerate(SENSORS):
         matrix[i][i] = max(matrix[i][i], MIN_SD[sensor] ** 2)
 
@@ -53,13 +80,14 @@ def invert_matrix(matrix):
 
     size = len(matrix)
 
+    # Put the identity matrix next to the matrix, then reduce the left side to the identity
     work = []
     for i in range(size):
         identity_row = [1.0 if i == j else 0.0 for j in range(size)]
         work.append([float(v) for v in matrix[i]] + identity_row)
 
     for col in range(size):
-        # Partial pivoting improves numerical stability.
+        # Use the row with the largest number in this column (more accurate)
         best = col
         for r in range(col, size):
             if abs(work[r][col]) > abs(work[best][col]):
@@ -122,6 +150,7 @@ def fit_regressions(means, covariance):
     return regressions
 
 
+# ---------- Calculating the baseline ----------
 def describe_variable(sensor, values):
     """Statistics for one variable."""
 
@@ -227,6 +256,7 @@ def build_baseline(rows):
     return final
 
 
+# ---------- Updating ----------
 def update_baseline(rows, force=False):
     """Rebuilds the baseline from the most recent rows, if the result looks sound.
 
@@ -255,6 +285,7 @@ def update_baseline(rows, force=False):
                 if abs(new["median"] - old["median"]) / old["mad"] > MAX_MEDIAN_SHIFT:
                     return False, REASON_SHIFTED, sensor
 
+    # The span of history this baseline was trained on
     new_baseline["training_window"] = {
         "from_ms": recent[0]["elapsed_ms"],
         "to_ms": recent[-1]["elapsed_ms"],

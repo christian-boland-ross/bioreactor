@@ -78,4 +78,4 @@ Do not retain commands: reconnecting could replay them. Send one at a time if ma
 - `bioreactor/mock/esp32-to-broker/sensors/data`: same sensor JSON, QoS 1, not retained.
 - `bioreactor/mock/broker-to-esp32/commands/#`: the gateway logs these without operating actuators.
 
-The root `./run.sh` demo uses `scripts/mqtt/mock.sh` for sensor-only messages every second. Mock data checks software connections, not physical hardware.
+The root `./run.sh` demo starts `scripts/mqtt/mock.sh`, which generates synthetic sensor readings once per second and publishes them to `bioreactor/mock/esp32-to-broker/sensors/data`. This is a separate, sensor-only publisher; it does not read hardware or send actuator commands. `run.sh` starts it when local demo mode is selected, using a local-only broker if one is needed. Mock data checks software connections, not physical hardware.

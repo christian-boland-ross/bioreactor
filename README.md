@@ -1,4 +1,8 @@
-# Bioreactor
+# Bioreactor Monitoring and Analysis System
+
+**Coursework archive** for UCL's *ENGF0001: Engineering Challenges 26-27* course.
+
+This repository contains the completed coursework implementation of a controller, MQTT gateway, Python backend and React dashboard. It is retained as a reproducible software and documentation archive. The setpoint controls in the dashboard are simulations; live actuator commands remain subject to the safety checks and limits documented in the system guides.
 
 The controller reads sensors and runs the heater, stirrer and pumps. The networker sends readings over Wi-Fi to an MQTT broker. The backend passes them to the dashboard.
 
@@ -18,7 +22,7 @@ From the repository root:
 
 Open <http://localhost:5173>. Press Ctrl+C to stop.
 
-Without live broker settings, this uses mock readings. If an existing local broker needs a password, configure it using the backend guide below.
+Without live broker settings, this starts a local demo publisher that generates synthetic readings; these do not come from the hardware. See the [MQTT guide](docs/mqtt.md) for the mock topic and the [backend guide](docs/backend.md) for how demo and live broker settings are selected. If an existing local broker needs a password, configure it using the backend guide below.
 
 ## System guides
 
@@ -30,4 +34,13 @@ Without live broker settings, this uses mock readings. If an existing local brok
 
 Commands in these guides run from the repository root unless stated otherwise. Keep passwords in local configuration files, never in commits.
 
-The dashboard controls are simulations. Remaining work: connect them to backend/MQTT commands with identifiable replies and pending/accepted/rejected/unconfirmed states, agree user-facing limits, and verify firmware builds, calibration and the complete hardware path, including missing data, disconnects and rejected commands.
+## Archive status
+
+The coursework is complete. The repository includes software demos and checks for the controller, networker, MQTT bridge, backend analysis and dashboard.
+
+- Sensor values with a missing temperature or pH are handled as unavailable readings.
+- Gateway MQTT status, WebSocket connectivity and sensor freshness are reported independently.
+- Statistical analysis and baseline limits are diagnostic; they are not safe operating limits.
+- Physical wiring, actuator calibration and the complete hardware path require separate verification.
+- The frontend setpoint controls are not connected to live actuators.
+- Firmware upload and actuator operation should only be performed by someone authorised to do so with appropriate supervision and physical safeguards.

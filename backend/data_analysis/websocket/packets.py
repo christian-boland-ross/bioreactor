@@ -1,9 +1,28 @@
 import time
 from collections import Counter
+from datetime import datetime, timezone
 
-from data_analysis.analysis import baseline, point_detection
+from data_analysis.analysis import baseline
 
 
+def create_dashboard_packet(
+    temperature: float | None,
+    ph: float | None,
+    stirring_speed: int,
+):
+    return {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "temperature": temperature,
+        "ph": ph,
+        "stirringSpeed": stirring_speed,
+    }
+
+
+def create_gateway_status_packet(status):
+    return {"type": "gateway_status", "status": status}
+
+
+LIMIT_SIGMAS = 3.5      # same limit the detectors use
 MAD_TO_SD = 0.6745
 
 # The detectors do not output "kind", so it is looked up from the method name
@@ -46,7 +65,7 @@ def baseline_packet(updated, reason, sensor):
     sensors = {}
     for s in baseline.SENSORS:
         v = current["variables"][s]
-        half_width = point_detection.MODIFIED_Z_LIMIT * v["mad"] / MAD_TO_SD
+        half_width = LIMIT_SIGMAS * v["mad"] / MAD_TO_SD
         sensors[s] = {
             "mean": v["mean"],
             "sd": v["sd"],
@@ -96,6 +115,7 @@ def analysis_packet(rows, anomalies):
     return envelope("analysis", {
         "baseline_exists": baseline.get_baseline() is not None,
         "window": window,
+        "reading_count": len(rows),
         "anomalies": items,
         "summary": {
             "total": len(items),

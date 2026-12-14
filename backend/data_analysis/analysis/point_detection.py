@@ -1,5 +1,22 @@
-# Detects point anomalies using modified z-scores and Mahalanobis distance.
-
+# Finds point anomalies: single readings that do not fit the baseline.
+#
+# Two tests are used on every row:
+#
+#   1. Modified z-score (one variable at a time)
+#        score = 0.6745 x (value - median) / MAD
+#      The median and MAD are used instead of the mean and standard deviation
+#      because outliers hardly change them. A score above 3.5 (or below -3.5)
+#      is the usual rule of thumb for an outlier.
+#
+#   2. Mahalanobis distance (all variables together)
+#        D squared = (x - means) x inverse covariance x (x - means)
+#      This catches an unusual COMBINATION of values that are each normal on
+#      their own. For normal data D squared follows a chi-square distribution
+#      with 3 degrees of freedom, so a value above 16.27 is the top 0.1 %.
+#
+# This file does not collect data or build the baseline. It is given rows and a
+# baseline (see baseline.py). A row can be reported by both tests.
+#
 # Each anomaly is a dictionary:
 #     {"index": position in rows, "elapsed_ms": ..., "sensor": "temp" / "ph" /
 #      "rpm" / "all", "method": ..., "score": ...}
@@ -33,6 +50,7 @@ def find_point_anomalies(rows, baseline):
     anomalies = []
 
     for index, row in enumerate(rows):
+        # Test 1: each variable on its own
         for sensor in SENSORS:
             stats = baseline["variables"][sensor]
             score = modified_z_score(row[sensor], stats["median"], stats["mad"])
@@ -46,6 +64,7 @@ def find_point_anomalies(rows, baseline):
                     "score": score,
                 })
 
+        # Test 2: all variables together
         values = [row[sensor] for sensor in SENSORS]
         distance = mahalanobis_squared(values, baseline["means"], baseline["inverse_covariance"])
 

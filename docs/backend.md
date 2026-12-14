@@ -2,6 +2,8 @@
 
 The Python backend receives MQTT readings, saves sensor logs, forwards readings to the dashboard over WebSocket and analyses recent sensor history.
 
+Live anomaly detections are temporarily recorded in `backend/data/test_anomaly_log.json`, once per anomaly event for each backend run. Entries include the anomaly type and affected sensor readings; this test log is generated locally and ignored by Git.
+
 ## Run it
 
 For the whole dashboard with mock data, run `./run.sh` from the repository root. It installs dependencies and uses an ignored `backend/.env` for demo settings when no live configuration exists.
@@ -46,7 +48,7 @@ Allow TCP 8000 through its firewall if needed. Set the dashboard's server addres
 - MQTT `temp`, `ph` and `rpm` become `temperature`, `ph` and `stirringSpeed`.
 - `timestamp` is the backend's UTC receive time, not the gateway's uptime.
 - Missing temperature/pH stays `null` and is omitted from numeric logs.
-- Gateway MQTT status is forwarded separately. Actuator-state telemetry is not forwarded.
+- The backend subscribes only to the configured sensor topic; gateway status and mock-topic messages are not received. Actuator-state telemetry is not forwarded.
 - Out-of-range sensor readings are kept with a diagnostic warning; those warnings are not command or safe operating limits.
 
 The WebSocket also sends versioned `baseline` and `analysis` packets. Baselines are retrained about once a minute from up to 2,000 recent synchronized readings, preferring complete live samples and using saved history when it contains more usable rows. A baseline needs at least 50 suitable samples; incomplete, physically implausible and point-anomalous samples are excluded. The baseline packet reports whether training succeeded and, if not, why it was held. Analysis runs about once a second over readings currently held in memory and reports the number of synchronized samples, the analysis window, anomaly events and event counts by method. It detects point anomalies (modified z-score and Mahalanobis distance), contextual anomalies (regression residuals) and collective shifts (EWMA). Baseline limits are diagnostic thresholds only, not safe operating limits. The dashboard displays baseline training progress, per-sensor statistics, event counts once detection is active, and recent anomaly details.

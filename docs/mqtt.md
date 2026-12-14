@@ -40,6 +40,8 @@ Windows equivalents are `networker/scripts/windows/broker.ps1`, `watch.ps1` and 
 
 This is the shared MQTT/UART reference. Normal use only needs these topics:
 
+The backend subscribes only to its configured sensor topic (`MQTT_SENSOR_TOPIC`). It does not subscribe to the gateway status or mock-data topics.
+
 - `bioreactor/sensors/data`: JSON readings, e.g. `{"temp":30.1,"ph":7.02,"rpm":500,"elapsed_ms":1234}`. Temperature/pH can be `null` when unavailable. RPM and elapsed time are integers.
 - `bioreactor/actuators/state`: JSON outputs, e.g. `{"heater_on":0,"motor_pwm":310,"base_on":0,"acid_on":0,"elapsed_ms":1234}`. On/off flags are 0 or 1; PWM is 0–1023. These are commanded states, not proof the hardware worked.
 - `bioreactor/status`: retained text `online` or `offline`. Offline is also the gateway's last will; detection takes time. This describes gateway MQTT connectivity only.

@@ -6,6 +6,22 @@ from data_analysis.mqtt import client, config
 
 
 class MqttPayloadTests(unittest.TestCase):
+    def test_start_handles_baseline_update_result(self):
+        with (
+            patch.object(config, "validate_mqtt_config"),
+            patch(
+                "data_analysis.analysis.stats_main.update_baseline",
+                return_value=(False, "insufficient", None),
+            ),
+            patch.object(client.client, "connect_async") as connect_async,
+            patch.object(client.client, "loop_start") as loop_start,
+            patch("builtins.print"),
+        ):
+            client.start()
+
+        connect_async.assert_called_once_with(config.MQTT_BROKER, config.MQTT_PORT, keepalive=60)
+        loop_start.assert_called_once_with()
+
     def test_parses_reference_sensor_json(self):
         values, elapsed_ms = client.parse_sensor_payload(
             b'{"temp":25.40,"ph":6.80,"rpm":1200,"elapsed_ms":1000}'
@@ -126,6 +142,29 @@ class MqttPayloadTests(unittest.TestCase):
         self.assertIsNone(client.gateway_status)
         callback.assert_called_once_with("unknown")
 
+    def test_broker_disconnect_flushes_and_prints_saved_sensor_counts(self):
+        saved_data = {
+            "temp": [{"value": 25.4}],
+            "ph": [{"value": 6.8}, {"value": 6.9}],
+            "rpm": [{"value": 1200}, {"value": 1210}, {"value": 1220}],
+        }
+
+        with (
+            patch.object(client.data_logger, "flush") as flush,
+            patch.object(client.data_logger, "load_log_file", return_value=saved_data),
+            patch("builtins.print") as print_message,
+        ):
+            client.on_disconnect(None, None, None, "connection lost", None)
+
+        flush.assert_called_once_with()
+        self.assertIn(
+            call(f"Readings stored in {config.LOG_FILE_PATH}:"),
+            print_message.call_args_list,
+        )
+        self.assertIn(call("  temp: 1"), print_message.call_args_list)
+        self.assertIn(call("  ph: 2"), print_message.call_args_list)
+        self.assertIn(call("  rpm: 3"), print_message.call_args_list)
+
     def test_parses_only_documented_gateway_statuses(self):
         self.assertEqual(client.parse_status_payload(b"online"), "online")
         self.assertEqual(client.parse_status_payload(b"offline"), "offline")
@@ -136,11 +175,7 @@ class MqttPayloadTests(unittest.TestCase):
     def test_subscribes_to_reference_topics_at_expected_qos(self):
         self.assertEqual(
             client.MQTT_SUBSCRIPTIONS,
-            [
-                (config.MQTT_SENSOR_TOPIC, 0),
-                (config.MQTT_STATUS_TOPIC, 1),
-                (config.MQTT_MOCK_TOPIC, 1),
-            ],
+            [(config.MQTT_SENSOR_TOPIC, 0)],
         )
 
 

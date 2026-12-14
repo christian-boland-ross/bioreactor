@@ -115,6 +115,13 @@ def parse_sensor_payload(payload_bytes: bytes) -> tuple[dict[str, float | int], 
     rpm = payload["rpm"]
     elapsed_ms = payload["elapsed_ms"]
 
+    if (
+        isinstance(temperature, bool)
+        or not isinstance(temperature, (int, float))
+        or isinstance(ph, bool)
+        or not isinstance(ph, (int, float))
+    ):
+        raise ValueError("temp and ph must be numbers")
     if temperature is not None and (
         isinstance(temperature, bool) or not isinstance(temperature, (int, float))
     ):
@@ -126,6 +133,10 @@ def parse_sensor_payload(payload_bytes: bytes) -> tuple[dict[str, float | int], 
     if isinstance(elapsed_ms, bool) or not isinstance(elapsed_ms, int):
         raise ValueError("elapsed_ms must be an integer")
 
+    temperature = float(temperature)
+    ph = float(ph)
+
+    if not math.isfinite(temperature) or not math.isfinite(ph):
     temperature = float(temperature) if temperature is not None else None
     ph = float(ph) if ph is not None else None
 
@@ -152,6 +163,10 @@ def parse_status_payload(payload_bytes: bytes) -> str:
     return status
 
 
+def validate_sensor_ranges(values: dict[str, float | int]) -> list[str]:
+    warnings = []
+    for sensor, (minimum, maximum) in SENSOR_RANGES.items():
+        value = values[sensor]
 def validate_sensor_ranges(values: dict[str, float | int | None]) -> list[str]:
     warnings = []
     for sensor, (minimum, maximum) in SENSOR_RANGES.items():

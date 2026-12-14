@@ -39,7 +39,7 @@ Commands in these guides run from the repository root unless stated otherwise. K
 The coursework is complete. The repository includes software demos and checks for the controller, networker, MQTT bridge, backend analysis and dashboard.
 
 - Sensor values with a missing temperature or pH are handled as unavailable readings.
-- Gateway MQTT status, WebSocket connectivity and sensor freshness are reported independently.
+- WebSocket connectivity and sensor freshness are reported separately; gateway status currently remains `unknown` because the backend does not subscribe to gateway status messages.
 - Statistical analysis and baseline limits are diagnostic; they are not safe operating limits.
 - Physical wiring, actuator calibration and the complete hardware path require separate verification.
 - The frontend setpoint controls are not connected to live actuators.

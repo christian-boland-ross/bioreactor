@@ -20,7 +20,7 @@ MQTT_CLIENT_ID=unique-name-for-this-backend
 
 Remove `BIOREACTOR_LOCAL_DEMO=1` if present, then run `./run.sh`. Keep credentials out of Git. The [MQTT guide](mqtt.md) covers the broker setup.
 
-The demo starts a local-only broker if needed, or reuses one already on localhost without changing its settings. It also starts the synthetic publisher described in the [MQTT guide](mqtt.md), which sends mock readings once per second. If that broker requires authentication, use its credentials in `.env` and remove the demo flag; this selects the configured broker without starting mock data.
+The demo starts a local-only broker if needed, or reuses one already on localhost without changing its settings. It also starts the synthetic publisher described in the [MQTT guide](mqtt.md), which sends mock readings once per second. In demo mode, `run.sh` points the backend's sensor subscription at the same mock topic. If that broker requires authentication, use its credentials in `.env` and remove the demo flag; this selects the configured broker without starting mock data.
 
 To run only the backend, from `backend/`:
 
@@ -48,10 +48,10 @@ Allow TCP 8000 through its firewall if needed. Set the dashboard's server addres
 - MQTT `temp`, `ph` and `rpm` become `temperature`, `ph` and `stirringSpeed`.
 - `timestamp` is the backend's UTC receive time, not the gateway's uptime.
 - Missing temperature/pH stays `null` and is omitted from numeric logs.
-- The backend subscribes only to the configured sensor topic; gateway status and mock-topic messages are not received. Actuator-state telemetry is not forwarded.
+- The backend subscribes only to its configured sensor topic. In local demo mode, `run.sh` sets that topic to the mock publisher's topic; it does not subscribe to gateway status or actuator-state topics.
 - Out-of-range sensor readings are kept with a diagnostic warning; those warnings are not command or safe operating limits.
 
-The WebSocket also sends versioned `baseline` and `analysis` packets. Baselines are retrained about once a minute from up to 2,000 recent synchronized readings, preferring complete live samples and using saved history when it contains more usable rows. A baseline needs at least 50 suitable samples; incomplete, physically implausible and point-anomalous samples are excluded. The baseline packet reports whether training succeeded and, if not, why it was held. Analysis runs about once a second over readings currently held in memory and reports the number of synchronized samples, the analysis window, anomaly events and event counts by method. It detects point anomalies (modified z-score and Mahalanobis distance), contextual anomalies (regression residuals) and collective shifts (EWMA). Baseline limits are diagnostic thresholds only, not safe operating limits. The dashboard displays baseline training progress, per-sensor statistics, event counts once detection is active, and recent anomaly details.
+The WebSocket also sends versioned `baseline` and `analysis` packets. Each backend session trains from its own live readings once it has at least 50 suitable synchronized samples; until then, it uses the checked-in no-fault dataset at `backend/data/baseline_log.json`. Saved sensor history from earlier sessions is not used for detection. Incomplete, physically implausible and point-anomalous samples are excluded. The baseline packet reports whether training succeeded and, if not, why it was held. Analysis runs about once a second over readings currently held in memory and reports the number of synchronized samples, the analysis window, anomaly events and event counts by method. It detects point anomalies (modified z-score and Mahalanobis distance), contextual anomalies (regression residuals) and collective shifts (EWMA). Baseline limits are diagnostic thresholds only, not safe operating limits. The dashboard displays baseline training progress, per-sensor statistics, event counts once detection is active, and recent anomaly details.
 
 From `backend/`, use `python -m data_analysis.mqtt.client` to receive and log without the dashboard, or `python -m data_analysis.analysis.stats_main` to analyse saved readings.
 

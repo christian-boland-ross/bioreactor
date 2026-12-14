@@ -47,18 +47,20 @@ class AnalysisRowsTests(unittest.TestCase):
         update.assert_called_once_with(live_rows, False)
         self.assertEqual(result, (True, "updated", None))
 
-    def test_baseline_uses_history_as_warm_start_when_it_has_more_rows(self):
-        history_rows = rows(60)
+    def test_baseline_uses_no_fault_fallback_when_live_session_is_insufficient(self):
+        nofault_rows = rows(60)
         live_rows = rows(10)
 
         with (
             patch.object(stats_main, "get_memory_rows", return_value=live_rows),
-            patch.object(stats_main, "get_history_rows", return_value=history_rows),
+            patch.object(stats_main, "get_history_rows") as get_history_rows,
+            patch.object(stats_main, "get_nofault_rows", return_value=nofault_rows),
             patch.object(stats_main.baseline, "update_baseline", return_value=(True, "updated", None)) as update,
         ):
             stats_main.update_baseline()
 
-        update.assert_called_once_with(history_rows, False)
+        get_history_rows.assert_not_called()
+        update.assert_called_once_with(nofault_rows, False)
 
 
 if __name__ == "__main__":

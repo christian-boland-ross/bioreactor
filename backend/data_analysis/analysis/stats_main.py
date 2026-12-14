@@ -11,9 +11,15 @@
 # Run this file directly to build a baseline from the saved history and check it:
 #     python -m data_analysis.analysis.stats_main
 
+import json
+from pathlib import Path
+from pprint import pprint
+
 from data_analysis.analysis import baseline, collective_detection, contextual_detection, point_detection
 from data_analysis.mqtt import client as mqtt_client
 from data_analysis.mqtt import data_logger
+
+BASELINE_LOG_PATH = Path(__file__).resolve().parents[2] / "data" / "baseline_log.json"
 
 
 # ---------- Getting the data ----------
@@ -83,22 +89,36 @@ def get_history_rows():
     return build_rows(readings)
 
 
+def get_nofault_rows():
+    """Rows from the saved no-fault training dataset."""
+
+    if BASELINE_LOG_PATH.exists():
+        with BASELINE_LOG_PATH.open("r", encoding="utf-8") as file:
+            saved = json.load(file)
+    else:
+        saved = {}
+
+    readings = {
+        sensor: saved.get(sensor, [])
+        for sensor in mqtt_client.SENSOR_TYPES
+    }
+    return build_rows(readings)
+
+
 # ---------- Analysis ----------
 def update_baseline(force=False):
-    """Rebuilds the baseline and returns (updated, reason, sensor).
-
-    Prefer complete live rows. Until enough are available, use saved history
-    as a warm start and append the current live rows.
-    """
+    """Train from this session's live rows or the no-fault dataset as fallback."""
 
     memory_rows = get_memory_rows()
     rows = memory_rows
     if len(memory_rows) < baseline.MIN_TRAIN_ROWS:
-        history_rows = get_history_rows()
-        if len(history_rows) > len(memory_rows):
-            rows = history_rows
+        rows = get_nofault_rows()
 
-    return baseline.update_baseline(rows, force)
+    result = baseline.update_baseline(rows, force)
+    if result[0]:
+        print("Baseline updated:")
+        pprint(baseline.get_baseline())
+    return result
 
 
 def check_rows(rows):

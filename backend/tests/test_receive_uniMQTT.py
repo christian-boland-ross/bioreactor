@@ -33,7 +33,7 @@ client = mqtt.Client(
 client.on_connect = on_connect
 client.on_message = on_message
 
-client.connect(BROKER, PORT, 60)
-
-print("Waiting for telemetry...")
-client.loop_forever()
+if __name__ == "__main__":
+    client.connect(BROKER, PORT, 60)
+    print("Waiting for telemetry...")
+    client.loop_forever()

@@ -51,8 +51,6 @@ MAX_ELAPSED_MS = (1 << 32) - 1
 STATUS_VALUES = {"online", "offline"}
 MQTT_SUBSCRIPTIONS = [
     (config.MQTT_SENSOR_TOPIC, 0),
-    (config.MQTT_STATUS_TOPIC, 1),
-    (config.MQTT_MOCK_TOPIC, 1),
 ]
 gateway_status: str | None = None
 
@@ -88,7 +86,7 @@ def get_readings(sensor_type):
 
 
 # ---------- Reading incoming messages ----------
-def parse_sensor_payload(payload_bytes: bytes) -> tuple[dict[str, float | int], int]:
+def parse_sensor_payload(payload_bytes: bytes) -> tuple[SensorValues, int]:
     """Parse the reference JSON payload."""
 
     try:
@@ -115,13 +113,6 @@ def parse_sensor_payload(payload_bytes: bytes) -> tuple[dict[str, float | int], 
     rpm = payload["rpm"]
     elapsed_ms = payload["elapsed_ms"]
 
-    if (
-        isinstance(temperature, bool)
-        or not isinstance(temperature, (int, float))
-        or isinstance(ph, bool)
-        or not isinstance(ph, (int, float))
-    ):
-        raise ValueError("temp and ph must be numbers")
     if temperature is not None and (
         isinstance(temperature, bool) or not isinstance(temperature, (int, float))
     ):
@@ -133,10 +124,6 @@ def parse_sensor_payload(payload_bytes: bytes) -> tuple[dict[str, float | int], 
     if isinstance(elapsed_ms, bool) or not isinstance(elapsed_ms, int):
         raise ValueError("elapsed_ms must be an integer")
 
-    temperature = float(temperature)
-    ph = float(ph)
-
-    if not math.isfinite(temperature) or not math.isfinite(ph):
     temperature = float(temperature) if temperature is not None else None
     ph = float(ph) if ph is not None else None
 
@@ -163,10 +150,6 @@ def parse_status_payload(payload_bytes: bytes) -> str:
     return status
 
 
-def validate_sensor_ranges(values: dict[str, float | int]) -> list[str]:
-    warnings = []
-    for sensor, (minimum, maximum) in SENSOR_RANGES.items():
-        value = values[sensor]
 def validate_sensor_ranges(values: dict[str, float | int | None]) -> list[str]:
     warnings = []
     for sensor, (minimum, maximum) in SENSOR_RANGES.items():
@@ -208,6 +191,11 @@ def on_disconnect(client, userdata, disconnect_flags, reason_code, properties):
         callbacks.gateway_status("unknown")
 
     print(f"Disconnected from broker ({reason_code}). Will retry automatically.")
+    data_logger.flush()
+    saved_data = data_logger.load_log_file()
+    print(f"Readings stored in {config.LOG_FILE_PATH}:")
+    for sensor_type in SENSOR_TYPES:
+        print(f"  {sensor_type}: {len(saved_data.get(sensor_type, []))}")
 
 
 def on_message(client, userdata, msg):

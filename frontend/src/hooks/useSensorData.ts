@@ -207,6 +207,12 @@ function useSensorData() {
       function handleOpen() {
         reconnectAttempt = 0
         setConnection('connected')
+        setPackets([])
+        setLatestPacket(null)
+        setGatewayStatus('unknown')
+        setBaseline(null)
+        setAnalysis(null)
+        setLastReceivedAt(null)
       }
 
       function handleMessage(event: MessageEvent) {

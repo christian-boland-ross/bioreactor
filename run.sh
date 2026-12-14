@@ -7,6 +7,7 @@ FRONTEND_DIR="$ROOT_DIR/frontend"
 VENV_DIR="$BACKEND_DIR/.venv"
 VENV_PYTHON="$VENV_DIR/bin/python"
 DEMO_MQTT_PORT=1883
+DEMO_MQTT_TOPIC="${MQTT_MOCK_TOPIC:-bioreactor/mock/esp32-to-broker/sensors/data}"
 
 if ! command -v python3 >/dev/null 2>&1; then
   echo "Error: Python 3.10 or newer is required." >&2
@@ -148,6 +149,7 @@ echo "Starting MQTT-to-dashboard server on ${BIOREACTOR_HOST:-127.0.0.1}:8000/ws
   cd "$BACKEND_DIR"
   if [[ "$local_demo" == true ]]; then
     export MQTT_BROKER=127.0.0.1 MQTT_PORT="$DEMO_MQTT_PORT"
+    export MQTT_SENSOR_TOPIC="$DEMO_MQTT_TOPIC"
     unset MQTT_USERNAME MQTT_PASSWORD
   fi
   exec "$VENV_PYTHON" -m data_analysis.websocket.server
@@ -155,10 +157,11 @@ echo "Starting MQTT-to-dashboard server on ${BIOREACTOR_HOST:-127.0.0.1}:8000/ws
 backend_pid=$!
 
 if [[ "$local_demo" == true ]]; then
-  echo "Starting local MQTT mock sensor publisher"
+  echo "Starting local MQTT mock sensor publisher on $DEMO_MQTT_TOPIC"
   (
     cd "$ROOT_DIR"
     export MQTT_BROKER=127.0.0.1 MQTT_PORT="$DEMO_MQTT_PORT"
+    export MQTT_MOCK_TOPIC="$DEMO_MQTT_TOPIC"
     unset MQTT_USERNAME MQTT_PASSWORD
     exec "$ROOT_DIR/scripts/mqtt/mock.sh"
   ) &

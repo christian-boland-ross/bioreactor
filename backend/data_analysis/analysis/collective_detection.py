@@ -1,30 +1,4 @@
-# Finds collective anomalies: groups of readings that are wrong as a group,
-# even though each reading on its own looks acceptable.
-#
-# Method: EWMA (exponentially weighted moving average) control chart
-#   The EWMA is a smoothed version of the readings. Each new reading is mixed into
-#   the running value, so recent readings count most:
-#       ewma = LAMBDA x new reading + (1 - LAMBDA) x previous ewma
-#   Random noise averages out, so the EWMA stays close to the baseline centre. If
-#   the readings stay a little too high or too low for a while (a sustained shift or a
-#   drift), the EWMA moves away from the centre, even though no single reading is odd.
-#   It is flagged while it is further from the centre than the control limit:
-#       limit = LIMIT_SIGMAS x spread x sqrt(LAMBDA / (2 - LAMBDA))
-#   The square root is the standard deviation of the EWMA relative to the standard
-#   deviation of single readings: the smoother the EWMA, the narrower its limits.
-#
-# The centre and spread come from the baseline (the median, and the MAD turned into
-# a standard deviation). The EWMA starts at the centre at the first row it is given.
-#
-# This file does not collect data or build the baseline. It is given rows and a
-# baseline (see baseline.py). Each anomaly is a dictionary:
-#     {"index": first row, "elapsed_ms": time of the first row,
-#      "end_index": last row, "end_elapsed_ms": time of the last row,
-#      "sensor": "temp" / "ph" / "rpm", "method": "ewma shift up" / "ewma shift down",
-#      "score": the largest distance of the EWMA from the centre, in EWMA standard deviations}
-#
-# The readings are assumed to arrive at a roughly regular rate.
-# Both settings are starting guesses and are set for each sensor. Tune them on real runs.
+# Detects sustained shifts with EWMA control limits.
 
 import math
 
@@ -37,7 +11,7 @@ LAMBDA = {"temp": 0.2, "ph": 0.2, "rpm": 0.2}
 
 # How many EWMA standard deviations from the centre counts as an anomaly.
 #   larger = fewer false alarms, but small shifts are missed
-LIMIT_SIGMAS = {"temp": 3.5, "ph": 6.0, "rpm": 3.5}
+LIMIT_SIGMAS = {"temp": 3.5, "ph": 7.0, "rpm": 3.5}
 
 
 def ewma_scores(values, center, spread, sensor):
@@ -73,7 +47,6 @@ def find_stretches(scores, limit):
             stretches.append((start, i - 1, highest))
             start = None
 
-    # A stretch that is still going at the end of the data
     if start is not None:
         stretches.append((start, len(scores) - 1, highest))
 

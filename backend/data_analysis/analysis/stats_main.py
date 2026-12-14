@@ -1,15 +1,4 @@
-# Collects the sensor readings and runs the statistical analysis on them.
-#
-# Readings come from two places:
-#     client.py       the most recent readings, held in memory
-#     data_logger.py  every reading saved in the JSON log file
-#
-# They are joined into rows, one per moment:
-#     {"elapsed_ms": 1000, "temp": 25.1, "ph": 6.8, "rpm": 1200.0}
-# and passed to baseline.py and point_detection.py.
-#
-# Run this file directly to build a baseline from the saved history and check it:
-#     python -m data_analysis.analysis.stats_main
+# Joins sensor readings into rows and runs anomaly detection.
 
 import json
 from pathlib import Path
@@ -22,7 +11,6 @@ from data_analysis.mqtt import data_logger
 BASELINE_LOG_PATH = Path(__file__).resolve().parents[2] / "data" / "baseline_log.json"
 
 
-# ---------- Getting the data ----------
 def get_values(sensor_type):
     """Returns just the values stored in memory for one sensor, oldest reading first."""
 
@@ -102,7 +90,6 @@ def get_nofault_rows():
     return build_rows(readings)
 
 
-# ---------- Analysis ----------
 def update_baseline(force=False):
     """Rebuilds the baseline from saved history and returns (updated, reason, sensor)."""
     
@@ -158,7 +145,6 @@ def print_anomalies(anomalies):
         print(f"{a['elapsed_ms']} -> {end_ms} ms  {a['sensor']:5} {a['method']:19} score {a['score']:.1f}")
 
 
-# ---------- Run directly ----------
 if __name__ == "__main__":
     updated, reason, sensor = update_baseline()
     print(f"Baseline: {reason}" + (f" ({sensor})" if sensor else ""))

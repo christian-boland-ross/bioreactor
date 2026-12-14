@@ -14,7 +14,7 @@ class CollectiveDetectionTests(unittest.TestCase):
 
     def test_ph_limit_ignores_moderate_shift_while_temperature_still_flags_it(self):
         rows = [
-            {"elapsed_ms": i * 1000, "temp": 0.25, "ph": 0.25, "rpm": 0.0}
+            {"elapsed_ms": i * 1000, "temp": 0.25, "ph": 0.34, "rpm": 0.0}
             for i in range(50)
         ]
 
@@ -27,7 +27,7 @@ class CollectiveDetectionTests(unittest.TestCase):
 
     def test_ph_limit_still_detects_a_larger_sustained_shift(self):
         rows = [
-            {"elapsed_ms": i * 1000, "temp": 0.0, "ph": 0.35, "rpm": 0.0}
+            {"elapsed_ms": i * 1000, "temp": 0.0, "ph": 0.40, "rpm": 0.0}
             for i in range(50)
         ]
 

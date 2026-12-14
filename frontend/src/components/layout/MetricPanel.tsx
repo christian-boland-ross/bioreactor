@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import type { SensorPacket } from '../../types/bioreactor'
 
 import {
@@ -38,14 +37,10 @@ function MetricPanel({
   colour,
   onSubmit,
 }: MetricPanelProps) {
-  const [inputValue, setInputValue] = useState(String(confirmedSetpoint))
-
-  useEffect(() => {
-    setInputValue(String(confirmedSetpoint))
-  }, [confirmedSetpoint])
-
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
+
+    const inputValue = String(new FormData(event.currentTarget).get('setpoint') ?? '')
 
     if (inputValue.trim() === '') return
 
@@ -107,8 +102,9 @@ function MetricPanel({
         <input
             type="number"
             step="any"
-            value={inputValue}
-            onChange={(event) => setInputValue(event.target.value)}
+            name="setpoint"
+            key={confirmedSetpoint}
+            defaultValue={confirmedSetpoint}
             className="min-w-0 flex-1 rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-white outline-none focus:border-sky-500"
         />
 

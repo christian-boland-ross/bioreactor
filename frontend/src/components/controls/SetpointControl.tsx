@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react'
-
 interface SetpointControlProps {
   title: string
   unit: string
@@ -15,15 +13,11 @@ function SetpointControl({
   requestedValue,
   onSubmit,
 }: SetpointControlProps) {
-  const [inputValue, setInputValue] = useState(String(confirmedValue))
-
-  useEffect(() => {
-    setInputValue(String(confirmedValue))
-  }, [confirmedValue])
-
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
+    const form = event.currentTarget
+    const inputValue = String(new FormData(form).get('setpoint') ?? '')
     const value = Number(inputValue)
 
     if (inputValue.trim() === '' || !Number.isFinite(value)) {
@@ -58,8 +52,8 @@ function SetpointControl({
           <input
             type="number"
             step="any"
-            value={inputValue}
-            onChange={(event) => setInputValue(event.target.value)}
+            name="setpoint"
+            defaultValue={confirmedValue}
             className="min-w-0 flex-1 rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-white outline-none focus:border-sky-500"
           />
 

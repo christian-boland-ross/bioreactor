@@ -46,7 +46,10 @@ class MqttPayloadTests(unittest.TestCase):
             b'{"temp":31,"ph":8,"rpm":1600,"elapsed_ms":1000}'
         )
 
-        self.assertEqual(len(client.validate_sensor_ranges(values)), 3)
+        warnings = client.validate_sensor_ranges(values)
+        self.assertEqual(len(warnings), 2)
+        self.assertTrue(any(warning.startswith("ph=") for warning in warnings))
+        self.assertTrue(any(warning.startswith("rpm=") for warning in warnings))
         self.assertEqual(values, {"temp": 31.0, "ph": 8.0, "rpm": 1600})
 
     def test_sensor_message_stores_all_values_with_elapsed_time(self):

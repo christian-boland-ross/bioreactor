@@ -2,6 +2,8 @@
 
 The Python backend receives MQTT readings, saves sensor logs and forwards readings to the dashboard over WebSocket. It also includes tools to analyse saved readings.
 
+Live anomaly detections are temporarily recorded in `backend/data/test_anomaly_log.json`, once per anomaly event for each backend run. Entries include the anomaly type and affected sensor readings; this test log is generated locally and ignored by Git.
+
 ## Run it
 
 For the whole dashboard with mock data, run `./run.sh` from the repository root. It installs dependencies and uses an ignored `backend/.env` for demo settings when no live configuration exists.
@@ -26,7 +28,7 @@ To run only the backend, from `backend/`:
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python -m bioreactor.websocket.server
+python -m data_analysis.websocket.server
 ```
 
 Configure `.env` first; starting the server directly does not set up a demo broker. Its default address is `ws://127.0.0.1:8000/ws`. If MQTT is unavailable it retries, but cannot deliver new readings.
@@ -46,9 +48,9 @@ Allow TCP 8000 through its firewall if needed. Set the dashboard's server addres
 - MQTT `temp`, `ph` and `rpm` become `temperature`, `ph` and `stirringSpeed`.
 - `timestamp` is the backend's UTC receive time, not the gateway's uptime.
 - Missing temperature/pH stays `null` and is omitted from numeric logs.
-- Gateway MQTT status is forwarded separately. Actuator-state telemetry is not forwarded.
+- The backend subscribes only to the configured sensor topic; gateway status and mock-topic messages are not received. Actuator-state telemetry is not forwarded.
 - Out-of-range sensor readings are kept with a diagnostic warning; those warnings are not command or safe operating limits.
 
-From `backend/`, use `python -m bioreactor.mqtt.client` to receive/log without the dashboard, or `python -m bioreactor.analysis.anomaly_detection` to analyse saved readings.
+From `backend/`, use `python -m data_analysis.mqtt.client` to receive/log without the dashboard, or `python -m data_analysis.analysis.anomaly_detection` to analyse saved readings.
 
 Check backend changes from `backend/`: `python -m unittest discover -s tests -v`.

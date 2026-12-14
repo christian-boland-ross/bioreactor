@@ -28,8 +28,6 @@ MAX_ELAPSED_MS = (1 << 32) - 1
 STATUS_VALUES = {"online", "offline"}
 MQTT_SUBSCRIPTIONS = [
     (config.MQTT_SENSOR_TOPIC, 0),
-    (config.MQTT_STATUS_TOPIC, 1),
-    (config.MQTT_MOCK_TOPIC, 1),
 ]
 gateway_status: str | None = None
 

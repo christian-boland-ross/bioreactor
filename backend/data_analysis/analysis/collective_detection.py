@@ -37,7 +37,7 @@ LAMBDA = {"temp": 0.2, "ph": 0.2, "rpm": 0.2}
 
 # How many EWMA standard deviations from the centre counts as an anomaly.
 #   larger = fewer false alarms, but small shifts are missed
-LIMIT_SIGMAS = {"temp": 3.5, "ph": 3.5, "rpm": 3.5}
+LIMIT_SIGMAS = {"temp": 3.5, "ph": 6.0, "rpm": 3.5}
 
 
 def ewma_scores(values, center, spread, sensor):

@@ -14,8 +14,6 @@
 #      their own. For normal data D squared follows a chi-square distribution
 #      with 3 degrees of freedom, so a value above 16.27 is the top 0.1 %.
 #
-# This file does not collect data or build the baseline. It is given rows and a
-# baseline (see baseline.py). A row can be reported by both tests.
 #
 # Each anomaly is a dictionary:
 #     {"index": position in rows, "elapsed_ms": ..., "sensor": "temp" / "ph" /

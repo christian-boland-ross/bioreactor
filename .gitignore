@@ -5,6 +5,7 @@
 __pycache__/
 *.pyc
 backend/data/sensor_log.json*
+backend/data/test_anomaly_log.json*
 
 # Frontend
 

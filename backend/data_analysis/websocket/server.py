@@ -3,7 +3,7 @@ import json
 
 from websockets.asyncio.server import ServerConnection, broadcast, serve
 
-from data_analysis.analysis import stats_main
+from data_analysis.analysis import anomaly_log, stats_main
 from data_analysis.websocket import packets
 
 HOST = "127.0.0.1"
@@ -31,6 +31,7 @@ def make_baseline_packet():
 def make_analysis_packet():
     rows = stats_main.get_memory_rows()
     anomalies = stats_main.check_rows(rows)
+    anomaly_log.log_anomalies(anomalies, rows)
     return packets.analysis_packet(rows, anomalies)
 
 

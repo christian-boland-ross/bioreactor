@@ -172,11 +172,7 @@ class MqttPayloadTests(unittest.TestCase):
     def test_subscribes_to_reference_topics_at_expected_qos(self):
         self.assertEqual(
             client.MQTT_SUBSCRIPTIONS,
-            [
-                (config.MQTT_SENSOR_TOPIC, 0),
-                (config.MQTT_STATUS_TOPIC, 1),
-                (config.MQTT_MOCK_TOPIC, 1),
-            ],
+            [(config.MQTT_SENSOR_TOPIC, 0)],
         )
 
 

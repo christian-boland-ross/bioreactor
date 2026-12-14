@@ -3,10 +3,11 @@
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
-# Load the lines in .env into environment variables
-load_dotenv()
+ROOT_ENV_PATH = Path(__file__).resolve().parents[3] / ".env"
+ROOT_ENV = dotenv_values(ROOT_ENV_PATH)
+load_dotenv(ROOT_ENV_PATH)
 
 
 # ---------- MQTT connection ----------
@@ -18,7 +19,7 @@ MQTT_PASSWORD = os.getenv("MQTT_PASSWORD")
 # An empty client ID ("") lets the broker assign one automatically
 MQTT_CLIENT_ID = os.getenv("MQTT_CLIENT_ID", "")
 
-MQTT_SENSOR_TOPIC = os.getenv("MQTT_SENSOR_TOPIC", "bioreactor/sensors/data")
+MQTT_SENSOR_TOPIC = ROOT_ENV.get("MQTT_SENSOR_TOPIC", "bioreactor/sensors/data")
 MQTT_STATUS_TOPIC = os.getenv("MQTT_STATUS_TOPIC", "bioreactor/status")
 MQTT_MOCK_TOPIC = os.getenv(
     "MQTT_MOCK_TOPIC",
@@ -28,7 +29,7 @@ MQTT_MOCK_TOPIC = os.getenv(
 # Set to "true" in .env when using the university simulator, whose payloads
 # need converting to the reference format.
 USE_SIMULATOR = os.getenv("USE_SIMULATOR", "false").lower() == "true"
-NOFAULTS = os.getenv("NOFAULTS", "false").lower() == "true"
+NOFAULTS = ROOT_ENV.get("NOFAULTS", "false").lower() == "true"
 
 MAX_RECORDS_PER_SENSOR = int(os.getenv("MAX_RECORDS_PER_SENSOR", 10000))
 

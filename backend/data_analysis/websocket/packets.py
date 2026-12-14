@@ -1,10 +1,9 @@
 import time
 from collections import Counter
 
-from data_analysis.analysis import baseline
+from data_analysis.analysis import baseline, point_detection
 
 
-LIMIT_SIGMAS = 3.5      # same limit the detectors use
 MAD_TO_SD = 0.6745
 
 # The detectors do not output "kind", so it is looked up from the method name
@@ -47,7 +46,7 @@ def baseline_packet(updated, reason, sensor):
     sensors = {}
     for s in baseline.SENSORS:
         v = current["variables"][s]
-        half_width = LIMIT_SIGMAS * v["mad"] / MAD_TO_SD
+        half_width = point_detection.MODIFIED_Z_LIMIT * v["mad"] / MAD_TO_SD
         sensors[s] = {
             "mean": v["mean"],
             "sd": v["sd"],

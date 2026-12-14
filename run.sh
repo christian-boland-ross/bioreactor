@@ -150,7 +150,7 @@ echo "Starting MQTT-to-dashboard server on ${BIOREACTOR_HOST:-127.0.0.1}:8000/ws
     export MQTT_BROKER=127.0.0.1 MQTT_PORT="$DEMO_MQTT_PORT"
     unset MQTT_USERNAME MQTT_PASSWORD
   fi
-  exec "$VENV_PYTHON" -m bioreactor.websocket.server
+  exec "$VENV_PYTHON" -m data_analysis.websocket.server
 ) &
 backend_pid=$!
 
